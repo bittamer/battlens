@@ -8,6 +8,25 @@ struct WorkloadTestOptions: Equatable {
     let stopAtBatteryLevel: Double
     let allowPluggedIn: Bool
     let verbose: Bool
+    let networkMode: WorkloadNetworkMode
+
+    init(
+        profile: WorkloadProfile,
+        requestedDuration: TimeInterval,
+        sampleInterval: TimeInterval,
+        stopAtBatteryLevel: Double,
+        allowPluggedIn: Bool,
+        verbose: Bool,
+        networkMode: WorkloadNetworkMode = .off
+    ) {
+        self.profile = profile
+        self.requestedDuration = requestedDuration
+        self.sampleInterval = sampleInterval
+        self.stopAtBatteryLevel = stopAtBatteryLevel
+        self.allowPluggedIn = allowPluggedIn
+        self.verbose = verbose
+        self.networkMode = networkMode
+    }
 
     var validationErrors: [String] {
         var errors = profile.validationErrors
@@ -25,6 +44,24 @@ struct WorkloadTestOptions: Equatable {
         }
 
         return errors
+    }
+}
+
+enum WorkloadNetworkMode: String, Codable, Equatable {
+    case off
+    case cached
+
+    static func parse(_ rawValue: String?) throws -> WorkloadNetworkMode {
+        guard let rawValue else {
+            return .off
+        }
+
+        let normalizedValue = rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard let mode = WorkloadNetworkMode(rawValue: normalizedValue) else {
+            throw BattLensError.message("Option --network expects off or cached.")
+        }
+
+        return mode
     }
 }
 
@@ -83,6 +120,7 @@ final class WorkloadRunner {
         }
 
         let tempDirectory = WorkloadPrimitives.tempDirectory(rootURL: store.rootURL)
+        let cacheDirectory = WorkloadPrimitives.cacheDirectory(rootURL: store.rootURL)
         try WorkloadPrimitives.prepareTempDirectory(tempDirectory)
         defer {
             try? WorkloadPrimitives.cleanupTempDirectory(tempDirectory)
@@ -127,6 +165,10 @@ final class WorkloadRunner {
 
             while stopReason == nil {
                 for phase in options.profile.phases {
+                    guard shouldRun(phase) else {
+                        continue
+                    }
+
                     stopReason = stopReasonToApply(latestSample: latestSample, deadline: deadline)
                     guard stopReason == nil else {
                         break
@@ -157,6 +199,7 @@ final class WorkloadRunner {
                     let result = try WorkloadPrimitives.execute(
                         phaseToRun,
                         tempDirectory: tempDirectory,
+                        cacheDirectory: cacheDirectory,
                         stopToken: stopToken
                     )
 
@@ -166,6 +209,9 @@ final class WorkloadRunner {
                         message: completedMessage(for: result),
                         batteryLevel: latestSample.level
                     )
+                    for warning in result.warnings {
+                        try appendEvent(runID: runID, kind: .warning, message: warning, batteryLevel: latestSample.level)
+                    }
 
                     latestSample = try sample(runID: runID, at: Date(), samples: &samples)
                     let phaseContext = systemContextReader(runID, .phase, Date(), latestSample)
@@ -260,6 +306,14 @@ final class WorkloadRunner {
         return nil
     }
 
+    private func shouldRun(_ phase: WorkloadPhase) -> Bool {
+        if phase.kind == .cachedNetwork && options.networkMode == .off {
+            return false
+        }
+
+        return true
+    }
+
     private func appendEvent(
         runID: UUID,
         kind: WorkloadEventKind,
@@ -296,8 +350,12 @@ final class WorkloadRunner {
             result.bytesWritten > 0 ? "\(result.bytesWritten) bytes written" : nil,
             result.bytesAllocated > 0 ? "\(result.bytesAllocated) bytes allocated" : nil
         ].compactMap { $0 }
+        var allWorkParts = workParts
+        if result.phaseKind == .cachedNetwork {
+            allWorkParts.append("\(result.networkFailures) network failures")
+        }
 
-        let suffix = workParts.isEmpty ? "" : " (\(workParts.joined(separator: ", ")))"
+        let suffix = allWorkParts.isEmpty ? "" : " (\(allWorkParts.joined(separator: ", ")))"
         return "Completed phase: \(result.label) in \(formatDuration(result.elapsedDuration))\(suffix)"
     }
 

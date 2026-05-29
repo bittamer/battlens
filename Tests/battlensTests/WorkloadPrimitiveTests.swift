@@ -67,6 +67,25 @@ func workloadPrimitivesExecuteShortBoundedPhases() throws {
     #expect(json.bytesRead > 0)
     #expect(json.bytesWritten > 0)
 
+    let html = try WorkloadPrimitives.execute(
+        WorkloadPhase(label: "HTML", kind: .htmlProcessing, duration: 0.01, recordCount: 2),
+        tempDirectory: tempDirectory,
+        activeProcessorCount: 1
+    )
+    #expect(html.phaseKind == .htmlProcessing)
+    #expect(html.recordsProcessed > 0)
+    #expect(html.bytesRead > 0)
+
+    let image = try WorkloadPrimitives.execute(
+        WorkloadPhase(label: "Image", kind: .imageProcessing, duration: 0.01, recordCount: 1),
+        tempDirectory: tempDirectory,
+        activeProcessorCount: 1
+    )
+    #expect(image.phaseKind == .imageProcessing)
+    #expect(image.recordsProcessed > 0)
+    #expect(image.bytesRead > 0)
+    #expect(image.bytesWritten > 0)
+
     let memory = try WorkloadPrimitives.execute(
         WorkloadPhase(label: "Memory", kind: .memoryTouch, duration: 0.01, megabytes: 1),
         tempDirectory: tempDirectory,
@@ -86,6 +105,39 @@ func workloadPrimitivesExecuteShortBoundedPhases() throws {
     #expect(fileIO.bytesRead >= 1_024 * 1_024)
     #expect(fileIO.recordsProcessed == 1)
     #expect(try FileManager.default.contentsOfDirectory(atPath: tempDirectory.path).isEmpty)
+}
+
+@Test
+func cachedNetworkPrimitiveCreatesAndReadsCacheFiles() throws {
+    let tempDirectory = primitiveTempDirectory()
+    let cacheDirectory = tempDirectory.deletingLastPathComponent().appendingPathComponent("workload-cache", isDirectory: true)
+    defer {
+        try? FileManager.default.removeItem(at: tempDirectory.deletingLastPathComponent())
+    }
+
+    try WorkloadPrimitives.prepareTempDirectory(tempDirectory)
+
+    let first = try WorkloadPrimitives.execute(
+        WorkloadPhase(label: "Cached Network", kind: .cachedNetwork, duration: 0.01, megabytes: 1, recordCount: 2),
+        tempDirectory: tempDirectory,
+        cacheDirectory: cacheDirectory,
+        activeProcessorCount: 1
+    )
+    let second = try WorkloadPrimitives.execute(
+        WorkloadPhase(label: "Cached Network", kind: .cachedNetwork, duration: 0.01, megabytes: 1, recordCount: 2),
+        tempDirectory: tempDirectory,
+        cacheDirectory: cacheDirectory,
+        activeProcessorCount: 1
+    )
+
+    #expect(first.phaseKind == .cachedNetwork)
+    #expect(first.bytesRead > 0)
+    #expect(first.bytesWritten > 0)
+    #expect(first.networkFailures == 0)
+    #expect(second.bytesRead > 0)
+    #expect(second.bytesWritten == 0)
+    #expect(second.networkFailures == 0)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: cacheDirectory.path).count == 2)
 }
 
 @Test

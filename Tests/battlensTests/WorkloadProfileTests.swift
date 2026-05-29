@@ -4,7 +4,7 @@ import Testing
 
 @Test
 func builtInWorkloadProfilesMatchMVPPhasePlan() throws {
-    #expect(WorkloadProfileCatalog.all.map(\.name) == ["office", "developer"])
+    #expect(WorkloadProfileCatalog.all.map(\.name) == ["office", "developer", "browser-media"])
 
     let office = try #require(WorkloadProfileCatalog.profile(named: "office"))
     #expect(office.phases.map(\.kind) == [.idle, .textProcessing, .cpuBurst, .fileIO, .idle])
@@ -13,6 +13,10 @@ func builtInWorkloadProfilesMatchMVPPhasePlan() throws {
     let developer = try #require(WorkloadProfileCatalog.profile(named: "developer"))
     #expect(developer.phases.map(\.kind) == [.cpuBurst, .fileIO, .jsonParsing, .memoryTouch, .idle])
     #expect(abs(developer.cycleDuration - 70) < 0.001)
+
+    let browserMedia = try #require(WorkloadProfileCatalog.profile(named: "browser-media"))
+    #expect(browserMedia.phases.map(\.kind) == [.cachedNetwork, .htmlProcessing, .imageProcessing, .jsonParsing, .idle])
+    #expect(abs(browserMedia.cycleDuration - 60) < 0.001)
 }
 
 @Test
@@ -33,6 +37,10 @@ func builtInWorkloadProfilesStayWithinSafetyBounds() {
 
             if phase.kind == .memoryTouch, let megabytes = phase.megabytes {
                 #expect(megabytes <= WorkloadProfileLimits.maxMemoryMegabytes)
+            }
+
+            if phase.kind == .cachedNetwork, let megabytes = phase.megabytes {
+                #expect(megabytes <= WorkloadProfileLimits.maxCachedNetworkMegabytes)
             }
         }
     }

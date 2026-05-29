@@ -175,6 +175,43 @@ func workloadRunnerStoresFailedRunWhenStartedRunErrors() throws {
     #expect(try store.loadWorkloadEvents().contains { $0.kind == .error })
 }
 
+@Test
+func workloadRunnerRunsCachedNetworkPhaseWhenEnabled() throws {
+    let (store, rootURL) = try makeTemporaryRunnerStore()
+    defer {
+        try? FileManager.default.removeItem(at: rootURL)
+    }
+
+    var sampleIndex = 0
+    let runner = WorkloadRunner(
+        store: store,
+        options: WorkloadTestOptions(
+            profile: cachedNetworkTestProfile(),
+            requestedDuration: 0.03,
+            sampleInterval: 0.01,
+            stopAtBatteryLevel: 5,
+            allowPluggedIn: false,
+            verbose: false,
+            networkMode: .cached
+        ),
+        batteryReader: { date in
+            defer { sampleIndex += 1 }
+            return runnerSample(level: 80 - Double(sampleIndex), timestamp: date, powerSource: "Battery Power")
+        },
+        outputWriter: { _ in },
+        installSignalHandlers: false
+    )
+
+    let result = try runner.run()
+    let events = try store.loadWorkloadEvents()
+    let cacheDirectory = WorkloadPrimitives.cacheDirectory(rootURL: rootURL)
+
+    #expect(result.run.status == .completed)
+    #expect(events.contains { $0.message.contains("network failures") })
+    #expect(FileManager.default.fileExists(atPath: cacheDirectory.path))
+    #expect(try FileManager.default.contentsOfDirectory(atPath: cacheDirectory.path).count == 2)
+}
+
 private func makeTemporaryRunnerStore() throws -> (BattLensStore, URL) {
     let rootURL = FileManager.default.temporaryDirectory
         .appendingPathComponent("battlens-runner-tests-\(UUID().uuidString)", isDirectory: true)
@@ -188,6 +225,16 @@ private func runnerTestProfile() -> WorkloadProfile {
         description: "Tiny runner test profile",
         phases: [
             WorkloadPhase(label: "Idle", kind: .idle, duration: 0.01)
+        ]
+    )
+}
+
+private func cachedNetworkTestProfile() -> WorkloadProfile {
+    WorkloadProfile(
+        name: "cached-network-test",
+        description: "Tiny cached network test profile",
+        phases: [
+            WorkloadPhase(label: "Cached Network", kind: .cachedNetwork, duration: 0.01, megabytes: 1, recordCount: 2)
         ]
     )
 }

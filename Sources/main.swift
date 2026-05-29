@@ -115,6 +115,7 @@ do {
         let duration = try DurationParser.parse(parsed.string("duration") ?? "1h")
         let interval = TimeInterval(try parsed.int("interval", default: 30))
         let stopAt = try parsed.double("stop-at", default: 20)
+        let networkMode = try WorkloadNetworkMode.parse(parsed.string("network"))
 
         let options = WorkloadTestOptions(
             profile: profile,
@@ -122,7 +123,8 @@ do {
             sampleInterval: interval,
             stopAtBatteryLevel: stopAt,
             allowPluggedIn: parsed.hasFlag("allow-plugged-in"),
-            verbose: parsed.hasFlag("verbose")
+            verbose: parsed.hasFlag("verbose"),
+            networkMode: networkMode
         )
         let runner = WorkloadRunner(store: store, options: options)
         let result = try runner.run()
@@ -318,6 +320,8 @@ func printHelp(to stream: UnsafeMutablePointer<FILE> = stdout) {
     Key options:
       battlens test --profile office --duration 1h --stop-at 20
       battlens test --profile developer --duration 90m --interval 30 --verbose
+      battlens test --profile browser-media --duration 2h --network off
+      battlens test --profile browser-media --duration 2h --network cached
       battlens test --list-profiles
       battlens track --interval 300 --verbose
       battlens track --interval 60 --duration 180
@@ -343,7 +347,7 @@ func printWorkloadProfiles() {
 
     for profile in WorkloadProfileCatalog.all {
         let duration = formatDuration(profile.cycleDuration)
-        lines.append("  \(profile.name.padding(toLength: 12, withPad: " ", startingAt: 0)) \(duration.padding(toLength: 7, withPad: " ", startingAt: 0)) \(profile.description)")
+        lines.append("  \(profile.name.padding(toLength: 14, withPad: " ", startingAt: 0)) \(duration.padding(toLength: 7, withPad: " ", startingAt: 0)) \(profile.description)")
     }
 
     print(lines.joined(separator: "\n"))

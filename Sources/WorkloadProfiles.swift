@@ -94,6 +94,8 @@ struct WorkloadPhase: Codable, Equatable {
                 errors.append("File I/O phases are limited to \(WorkloadProfileLimits.maxFileIOMegabytes) MB.")
             } else if kind == .memoryTouch, megabytes > WorkloadProfileLimits.maxMemoryMegabytes {
                 errors.append("Memory phases are limited to \(WorkloadProfileLimits.maxMemoryMegabytes) MB.")
+            } else if kind == .cachedNetwork, megabytes > WorkloadProfileLimits.maxCachedNetworkMegabytes {
+                errors.append("Cached network phases are limited to \(WorkloadProfileLimits.maxCachedNetworkMegabytes) MB.")
             }
         }
 
@@ -112,14 +114,21 @@ enum WorkloadPhaseKind: String, Codable, Equatable {
     case memoryTouch
     case textProcessing
     case jsonParsing
+    case htmlProcessing
+    case imageProcessing
+    case cachedNetwork
 }
 
 enum WorkloadProfileLimits {
     static let maxPhaseDuration: TimeInterval = 300
     static let maxFileIOMegabytes = 64
     static let maxMemoryMegabytes = 256
+    static let maxCachedNetworkMegabytes = 16
     static let defaultTextRecordCount = 250
     static let defaultJSONRecordCount = 500
+    static let defaultHTMLDocumentCount = 24
+    static let defaultImageCount = 4
+    static let defaultCachedNetworkRequestCount = 6
 }
 
 enum WorkloadProfileCatalog {
@@ -147,9 +156,22 @@ enum WorkloadProfileCatalog {
         ]
     )
 
+    static let browserMedia = WorkloadProfile(
+        name: "browser-media",
+        description: "Generated web pages, image decode/transform work, media-like cadence, and optional cached network replay.",
+        phases: [
+            WorkloadPhase(label: "Cached network replay", kind: .cachedNetwork, duration: 8, intensity: 0.25, megabytes: 4, recordCount: 6),
+            WorkloadPhase(label: "Generated page parsing", kind: .htmlProcessing, duration: 14, intensity: 0.35, recordCount: 24),
+            WorkloadPhase(label: "Image decode and transform", kind: .imageProcessing, duration: 12, intensity: 0.45, recordCount: 4),
+            WorkloadPhase(label: "Media cadence parsing", kind: .jsonParsing, duration: 8, intensity: 0.35, recordCount: 300),
+            WorkloadPhase(label: "Reading pause", kind: .idle, duration: 18, intensity: 0.1)
+        ]
+    )
+
     static let all: [WorkloadProfile] = [
         office,
-        developer
+        developer,
+        browserMedia
     ]
 
     static func profile(named name: String) -> WorkloadProfile? {
