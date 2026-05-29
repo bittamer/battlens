@@ -381,20 +381,3 @@ private extension WorkloadPhase {
         )
     }
 }
-
-private extension WorkloadStopReason {
-    var displayText: String {
-        switch self {
-        case .durationReached:
-            return "duration reached"
-        case .batteryThresholdReached:
-            return "battery threshold reached"
-        case .switchedToACPower:
-            return "switched to AC power"
-        case .signal:
-            return "signal"
-        case .error:
-            return "error"
-        }
-    }
-}

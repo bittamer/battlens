@@ -104,3 +104,35 @@ enum WorkloadEventKind: String, Codable, Equatable {
     case warning
     case error
 }
+
+extension WorkloadStopReason {
+    var displayText: String {
+        switch self {
+        case .durationReached:
+            return "duration reached"
+        case .batteryThresholdReached:
+            return "battery threshold reached"
+        case .switchedToACPower:
+            return "switched to AC power"
+        case .signal:
+            return "signal"
+        case .error:
+            return "error"
+        }
+    }
+}
+
+extension WorkloadRunStatus {
+    var displayText: String {
+        switch self {
+        case .started:
+            return "started"
+        case .completed:
+            return "completed"
+        case .interrupted:
+            return "interrupted"
+        case .failed:
+            return "failed"
+        }
+    }
+}

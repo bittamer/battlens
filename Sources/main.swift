@@ -149,6 +149,12 @@ do {
             throw BattLensError.message("Option --sessions must be greater than 0.")
         }
 
+        if parsed.hasFlag("tests") {
+            let renderer = WorkloadReportRenderer(runs: try store.loadWorkloadRuns(), now: Date())
+            print(renderer.render(days: days, limit: sessionLimit))
+            break
+        }
+
         let plain = parsed.hasFlag("plain") || ProcessInfo.processInfo.environment["NO_COLOR"] != nil || isatty(STDOUT_FILENO) == 0
         let renderer = ReportRenderer(
             samples: try store.loadSamples(),
@@ -247,6 +253,7 @@ func printHelp(to stream: UnsafeMutablePointer<FILE> = stdout) {
       battlens track --interval 300 --verbose
       battlens track --interval 60 --duration 180
       battlens report --days 7 --sessions 8
+      battlens report --tests
       battlens export --output battlens-raw.csv
       battlens tui --refresh 5 --days 7 --sessions 8
       battlens dashboard --refresh 5 --days 7
