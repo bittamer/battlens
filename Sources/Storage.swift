@@ -6,6 +6,8 @@ final class BattLensStore {
     let samplesURL: URL
     let awakeSpansURL: URL
     let stateURL: URL
+    let workloadRunsURL: URL
+    let workloadEventsURL: URL
     let logsURL: URL
 
     init(rootURL: URL? = nil) throws {
@@ -14,6 +16,8 @@ final class BattLensStore {
         self.samplesURL = resolvedRoot.appendingPathComponent("battery-samples.ndjson")
         self.awakeSpansURL = resolvedRoot.appendingPathComponent("awake-spans.ndjson")
         self.stateURL = resolvedRoot.appendingPathComponent("tracker-state.json")
+        self.workloadRunsURL = resolvedRoot.appendingPathComponent("workload-runs.ndjson")
+        self.workloadEventsURL = resolvedRoot.appendingPathComponent("workload-events.ndjson")
         self.logsURL = resolvedRoot.appendingPathComponent("logs", isDirectory: true)
 
         try FileManager.default.createDirectory(at: resolvedRoot, withIntermediateDirectories: true, attributes: nil)
@@ -50,6 +54,38 @@ final class BattLensStore {
 
     func loadAwakeSpans() throws -> [AwakeSpan] {
         try loadCollection(from: awakeSpansURL)
+    }
+
+    func appendWorkloadRun(_ run: WorkloadRun) throws {
+        try append(run, to: workloadRunsURL)
+    }
+
+    func updateWorkloadRun(_ run: WorkloadRun) throws {
+        try appendWorkloadRun(run)
+    }
+
+    func appendWorkloadEvent(_ event: WorkloadEvent) throws {
+        try append(event, to: workloadEventsURL)
+    }
+
+    func loadWorkloadRuns() throws -> [WorkloadRun] {
+        let records: [WorkloadRun] = try loadCollection(from: workloadRunsURL)
+        var runIDsInFirstSeenOrder: [UUID] = []
+        var latestRunByID: [UUID: WorkloadRun] = [:]
+
+        for record in records {
+            if latestRunByID[record.id] == nil {
+                runIDsInFirstSeenOrder.append(record.id)
+            }
+
+            latestRunByID[record.id] = record
+        }
+
+        return runIDsInFirstSeenOrder.compactMap { latestRunByID[$0] }
+    }
+
+    func loadWorkloadEvents() throws -> [WorkloadEvent] {
+        try loadCollection(from: workloadEventsURL)
     }
 
     func loadState() throws -> TrackerState? {

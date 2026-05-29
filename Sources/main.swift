@@ -118,6 +118,19 @@ do {
         )
         print(renderer.render(days: days, sessionLimit: sessionLimit))
 
+    case "export":
+        let csv = try RawDataCSVExporter.render(store: store)
+        if let outputPath = parsed.string("output"), outputPath != "-" {
+            let outputURL = URL(
+                fileURLWithPath: outputPath,
+                relativeTo: URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
+            ).standardizedFileURL
+            try RawDataCSVExporter.write(csv, to: outputURL)
+            print("Exported raw data CSV to \(outputURL.path)")
+        } else {
+            FileHandle.standardOutput.write(Data(csv.utf8))
+        }
+
     case "tui", "dashboard":
         let refresh = try parsed.int("refresh", default: 5)
         let days = try parsed.int("days", default: 7)
@@ -179,6 +192,7 @@ func printHelp(to stream: UnsafeMutablePointer<FILE> = stdout) {
       snapshot                  Record a single battery sample now
       track                     Run the tracker in the foreground
       report                    Render charts plus charge and discharge estimates
+      export                    Export all raw stored data as CSV
       tui                       Open the interactive terminal dashboard
       dashboard                 Alias for tui
       install-agent             Install a per-user launchd agent
@@ -188,6 +202,7 @@ func printHelp(to stream: UnsafeMutablePointer<FILE> = stdout) {
       battlens track --interval 300 --verbose
       battlens track --interval 60 --duration 180
       battlens report --days 7 --sessions 8
+      battlens export --output battlens-raw.csv
       battlens tui --refresh 5 --days 7 --sessions 8
       battlens dashboard --refresh 5 --days 7
       battlens install-agent --interval 300 --executable /path/to/battlens

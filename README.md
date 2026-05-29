@@ -27,6 +27,12 @@ Render a report:
 .build/release/battlens report --days 7 --sessions 8
 ```
 
+Export all raw stored data as CSV:
+
+```bash
+.build/release/battlens export --output battlens-raw.csv
+```
+
 Open the interactive terminal dashboard:
 
 ```bash
@@ -67,6 +73,6 @@ You can override that with `BATTLENS_DATA_DIR=/some/path`.
 ## Notes
 
 - `track` records battery samples on startup, on wake, on sleep, when the power source changes, and on a repeating timer.
-- `tui` and `dashboard` open a live terminal dashboard. Use `q` to quit, arrow keys to switch views or select sessions, `t` to cycle ranges, `s` to log a snapshot, and `i`/`u` to install or remove the launch agent.
+- `tui` and `dashboard` open a live terminal dashboard. Use `q` to quit, arrow keys to switch views or select sessions, `t` to cycle ranges, `s` to log a snapshot, `e` on the Raw view to export CSV, and `i`/`u` to install or remove the launch agent.
 - Awake time is tracked as "time not asleep", which is usually the best proxy for actual laptop-use time in terminal tools.
 - The report merges overlapping awake spans, tracks discharge sessions for per-session and cross-session full-charge awake runtime estimates, and tracks charging sessions for pace and time-to-full estimates.

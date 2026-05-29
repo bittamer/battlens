@@ -114,6 +114,10 @@ final class TerminalDashboard {
             try LaunchAgentManager.uninstall()
             try reload()
             statusMessage = "Launch agent removed"
+        case .character("e"), .character("E"):
+            if selectedView == .raw {
+                try exportRawCSV()
+            }
         case .left, .character("<"), .character("h"), .character("H"):
             selectedView = selectedView.previous
             expandedSession = false
@@ -141,6 +145,14 @@ final class TerminalDashboard {
         try LaunchAgentManager.install(store: store, executablePath: executablePath, interval: interval)
         try reload()
         statusMessage = "Launch agent installed"
+    }
+
+    private func exportRawCSV() throws {
+        let now = Date()
+        let outputURL = store.rootURL.appendingPathComponent(RawDataCSVExporter.defaultFileName(now: now))
+        let csv = try RawDataCSVExporter.render(store: store)
+        try RawDataCSVExporter.write(csv, to: outputURL)
+        statusMessage = "Exported \(outputURL.lastPathComponent)"
     }
 
     private func resolvedExecutablePath() -> String {
@@ -409,6 +421,7 @@ private struct DashboardRenderer {
         content.append("Samples file  battery-samples.ndjson")
         content.append("Awake file    awake-spans.ndjson")
         content.append("State file    tracker-state.json")
+        content.append("CSV export    battlens-raw-YYYYMMDD-HHMMSS.csv")
         content.append("")
         content.append("Recent samples")
 
@@ -621,7 +634,7 @@ private struct DashboardRenderer {
         case .agent:
             keys = "i install  u uninstall  s snapshot  q quit  </> views"
         case .raw:
-            keys = "q quit  r refresh  s snapshot  </> views"
+            keys = "e export CSV  q quit  r refresh  s snapshot  </> views"
         }
 
         if width < visibleLength(keys) + 14 {
