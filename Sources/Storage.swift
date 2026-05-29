@@ -8,6 +8,7 @@ final class BattLensStore {
     let stateURL: URL
     let workloadRunsURL: URL
     let workloadEventsURL: URL
+    let workloadContextsURL: URL
     let logsURL: URL
 
     init(rootURL: URL? = nil) throws {
@@ -18,6 +19,7 @@ final class BattLensStore {
         self.stateURL = resolvedRoot.appendingPathComponent("tracker-state.json")
         self.workloadRunsURL = resolvedRoot.appendingPathComponent("workload-runs.ndjson")
         self.workloadEventsURL = resolvedRoot.appendingPathComponent("workload-events.ndjson")
+        self.workloadContextsURL = resolvedRoot.appendingPathComponent("workload-context.ndjson")
         self.logsURL = resolvedRoot.appendingPathComponent("logs", isDirectory: true)
 
         try FileManager.default.createDirectory(at: resolvedRoot, withIntermediateDirectories: true, attributes: nil)
@@ -68,6 +70,10 @@ final class BattLensStore {
         try append(event, to: workloadEventsURL)
     }
 
+    func appendWorkloadContext(_ context: WorkloadSystemContext) throws {
+        try append(context, to: workloadContextsURL)
+    }
+
     func loadWorkloadRuns() throws -> [WorkloadRun] {
         let records: [WorkloadRun] = try loadCollection(from: workloadRunsURL)
         var runIDsInFirstSeenOrder: [UUID] = []
@@ -86,6 +92,10 @@ final class BattLensStore {
 
     func loadWorkloadEvents() throws -> [WorkloadEvent] {
         try loadCollection(from: workloadEventsURL)
+    }
+
+    func loadWorkloadContexts() throws -> [WorkloadSystemContext] {
+        try loadCollection(from: workloadContextsURL)
     }
 
     func loadState() throws -> TrackerState? {

@@ -42,6 +42,10 @@ func workloadReportShowsRecentRunsNewestFirstWithSummaryFields() {
 
     let report = WorkloadReportRenderer(
         runs: [older, oldOutsideWindow, newer],
+        contexts: [
+            workloadReportContext(runID: newer.id, thermalState: "fair"),
+            workloadReportContext(runID: older.id, thermalState: "nominal")
+        ],
         now: now
     ).render(days: 7, limit: 5)
 
@@ -54,6 +58,8 @@ func workloadReportShowsRecentRunsNewestFirstWithSummaryFields() {
     #expect(report.contains("20.0%"))
     #expect(report.contains("5h 0m"))
     #expect(report.contains("battery"))
+    #expect(report.contains("Thermal"))
+    #expect(report.contains("fair"))
 }
 
 @Test
@@ -71,6 +77,21 @@ func workloadReportHonorsLimit() {
     #expect(report.contains("first"))
     #expect(report.contains("second"))
     #expect(!report.contains("third"))
+}
+
+@Test
+func workloadReportCanFilterByProfileAndIncludeRunIDs() {
+    let now = Date(timeIntervalSince1970: 100_000)
+    let office = workloadReportRun(profileName: "office", startedAt: now.addingTimeInterval(-10), status: .completed)
+    let developer = workloadReportRun(profileName: "developer", startedAt: now.addingTimeInterval(-20), status: .completed)
+
+    let report = WorkloadReportRenderer(runs: [office, developer], now: now)
+        .render(days: 7, limit: 10, profileName: "developer", includeID: true)
+
+    #expect(report.contains("ID"))
+    #expect(report.contains(String(developer.id.uuidString.prefix(8)).lowercased()))
+    #expect(report.contains("developer"))
+    #expect(!report.contains("office"))
 }
 
 private func workloadReportRun(
@@ -104,5 +125,22 @@ private func workloadReportRun(
         startBatteryLevel: startBatteryLevel,
         endBatteryLevel: endBatteryLevel,
         summary: summary
+    )
+}
+
+private func workloadReportContext(runID: UUID, thermalState: String) -> WorkloadSystemContext {
+    WorkloadSystemContext(
+        id: UUID(),
+        runID: runID,
+        capturedAt: Date(timeIntervalSince1970: 2_000),
+        capturePoint: .end,
+        osVersion: "14.0.0",
+        modelIdentifier: "MacBookProTest",
+        processorCount: 10,
+        activeProcessorCount: 8,
+        thermalState: thermalState,
+        lowPowerModeEnabled: false,
+        powerSource: "Battery Power",
+        batteryLevel: 60
     )
 }

@@ -92,6 +92,23 @@ func workloadEventsRoundTripThroughStorage() throws {
     #expect(try store.loadWorkloadEvents() == [first, second])
 }
 
+@Test
+func workloadContextsRoundTripThroughStorage() throws {
+    let (store, rootURL) = try makeTemporaryWorkloadStore()
+    defer {
+        try? FileManager.default.removeItem(at: rootURL)
+    }
+
+    let runID = UUID(uuidString: "D93D0E4B-A98A-4DCF-8424-8FD29E56F4C4")!
+    let start = workloadContext(runID: runID, capturePoint: .start, thermalState: "nominal")
+    let end = workloadContext(runID: runID, capturePoint: .end, thermalState: "fair")
+
+    try store.appendWorkloadContext(start)
+    try store.appendWorkloadContext(end)
+
+    #expect(try store.loadWorkloadContexts() == [start, end])
+}
+
 private func makeTemporaryWorkloadStore() throws -> (BattLensStore, URL) {
     let rootURL = FileManager.default.temporaryDirectory
         .appendingPathComponent("battlens-workload-tests-\(UUID().uuidString)", isDirectory: true)
@@ -124,5 +141,26 @@ private func workloadRun(
         startBatteryLevel: startBatteryLevel,
         endBatteryLevel: endBatteryLevel,
         summary: summary
+    )
+}
+
+private func workloadContext(
+    runID: UUID,
+    capturePoint: WorkloadContextCapturePoint,
+    thermalState: String
+) -> WorkloadSystemContext {
+    WorkloadSystemContext(
+        id: UUID(),
+        runID: runID,
+        capturedAt: Date(timeIntervalSince1970: capturePoint == .start ? 1_000 : 2_000),
+        capturePoint: capturePoint,
+        osVersion: "14.0.0",
+        modelIdentifier: "MacBookProTest",
+        processorCount: 10,
+        activeProcessorCount: 8,
+        thermalState: thermalState,
+        lowPowerModeEnabled: false,
+        powerSource: "Battery Power",
+        batteryLevel: 80
     )
 }

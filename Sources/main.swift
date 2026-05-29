@@ -3,6 +3,7 @@ import Foundation
 
 struct ParsedArguments {
     let command: String?
+    let positionals: [String]
     let options: [String: String]
     let flags: Set<String>
 
@@ -11,12 +12,15 @@ struct ParsedArguments {
 
         var options: [String: String] = [:]
         var flags: Set<String> = []
+        var positionals: [String] = []
         var index = 1
 
         while index < arguments.count {
             let argument = arguments[index]
             guard argument.hasPrefix("--") else {
-                throw BattLensError.message("Unexpected argument: \(argument)")
+                positionals.append(argument)
+                index += 1
+                continue
             }
 
             let name = String(argument.dropFirst(2))
@@ -33,6 +37,7 @@ struct ParsedArguments {
 
         self.options = options
         self.flags = flags
+        self.positionals = positionals
     }
 
     func int(_ key: String, default defaultValue: Int) throws -> Int {
@@ -65,6 +70,14 @@ struct ParsedArguments {
 
     func hasFlag(_ key: String) -> Bool {
         flags.contains(key)
+    }
+
+    func positional(_ index: Int) -> String? {
+        guard positionals.indices.contains(index) else {
+            return nil
+        }
+
+        return positionals[index]
     }
 }
 
@@ -150,8 +163,12 @@ do {
         }
 
         if parsed.hasFlag("tests") {
-            let renderer = WorkloadReportRenderer(runs: try store.loadWorkloadRuns(), now: Date())
-            print(renderer.render(days: days, limit: sessionLimit))
+            let renderer = WorkloadReportRenderer(
+                runs: try store.loadWorkloadRuns(),
+                contexts: try store.loadWorkloadContexts(),
+                now: Date()
+            )
+            print(renderer.render(days: days, limit: sessionLimit, profileName: parsed.string("profile")))
             break
         }
 
@@ -164,6 +181,57 @@ do {
             now: Date()
         )
         print(renderer.render(days: days, sessionLimit: sessionLimit))
+
+    case "tests":
+        let action = parsed.positional(0) ?? "list"
+
+        switch action {
+        case "list":
+            let days = try parsed.int("days", default: 30)
+            let limit = try parsed.int("sessions", default: 20)
+            guard days > 0 else {
+                throw BattLensError.message("Option --days must be greater than 0.")
+            }
+            guard limit > 0 else {
+                throw BattLensError.message("Option --sessions must be greater than 0.")
+            }
+
+            let renderer = WorkloadReportRenderer(
+                runs: try store.loadWorkloadRuns(),
+                contexts: try store.loadWorkloadContexts(),
+                now: Date()
+            )
+            print(renderer.render(days: days, limit: limit, profileName: parsed.string("profile"), includeID: true))
+
+        case "show":
+            guard let runID = parsed.positional(1) else {
+                throw BattLensError.message("Usage: battlens tests show <run-id>")
+            }
+
+            let runs = try store.loadWorkloadRuns()
+            let run = try resolveWorkloadRun(idPrefix: runID, runs: runs)
+            let renderer = WorkloadTestDetailRenderer(
+                events: try store.loadWorkloadEvents(),
+                contexts: try store.loadWorkloadContexts()
+            )
+            print(renderer.render(run: run))
+
+        case "export":
+            let csv = try WorkloadTestsCSVExporter.render(store: store)
+            if let outputPath = parsed.string("output"), outputPath != "-" {
+                let outputURL = URL(
+                    fileURLWithPath: outputPath,
+                    relativeTo: URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
+                ).standardizedFileURL
+                try WorkloadTestsCSVExporter.write(csv, to: outputURL)
+                print("Exported workload test CSV to \(outputURL.path)")
+            } else {
+                FileHandle.standardOutput.write(Data(csv.utf8))
+            }
+
+        default:
+            throw BattLensError.message("Unknown tests action: \(action)")
+        }
 
     case "export":
         let csv = try RawDataCSVExporter.render(store: store)
@@ -240,6 +308,7 @@ func printHelp(to stream: UnsafeMutablePointer<FILE> = stdout) {
       test                      Run a controlled battery workload test
       track                     Run the tracker in the foreground
       report                    Render charts plus charge and discharge estimates
+      tests                     Browse and export workload test history
       export                    Export all raw stored data as CSV
       tui                       Open the interactive terminal dashboard
       dashboard                 Alias for tui
@@ -254,6 +323,9 @@ func printHelp(to stream: UnsafeMutablePointer<FILE> = stdout) {
       battlens track --interval 60 --duration 180
       battlens report --days 7 --sessions 8
       battlens report --tests
+      battlens tests list
+      battlens tests show <run-id>
+      battlens tests export --output battlens-workload-runs.csv
       battlens export --output battlens-raw.csv
       battlens tui --refresh 5 --days 7 --sessions 8
       battlens dashboard --refresh 5 --days 7
@@ -275,4 +347,23 @@ func printWorkloadProfiles() {
     }
 
     print(lines.joined(separator: "\n"))
+}
+
+func resolveWorkloadRun(idPrefix: String, runs: [WorkloadRun]) throws -> WorkloadRun {
+    let normalizedPrefix = idPrefix.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    guard !normalizedPrefix.isEmpty else {
+        throw BattLensError.message("Run ID cannot be empty.")
+    }
+
+    let matches = runs.filter { $0.id.uuidString.lowercased().hasPrefix(normalizedPrefix) }
+
+    if matches.count == 1, let run = matches.first {
+        return run
+    }
+
+    if matches.isEmpty {
+        throw BattLensError.message("No workload test run matched ID prefix \(idPrefix).")
+    }
+
+    throw BattLensError.message("Run ID prefix \(idPrefix) is ambiguous. Use more characters.")
 }

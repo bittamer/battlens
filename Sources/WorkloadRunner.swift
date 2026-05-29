@@ -35,11 +35,13 @@ struct WorkloadTestResult {
 
 final class WorkloadRunner {
     typealias BatterySnapshotReader = (Date) throws -> BatterySample
+    typealias SystemContextReader = (UUID, WorkloadContextCapturePoint, Date, BatterySample?) -> WorkloadSystemContext
     typealias OutputWriter = (String) -> Void
 
     private let store: BattLensStore
     private let options: WorkloadTestOptions
     private let batteryReader: BatterySnapshotReader
+    private let systemContextReader: SystemContextReader
     private let outputWriter: OutputWriter
     private let shouldInstallSignalHandlers: Bool
     private let stopToken = WorkloadStopToken()
@@ -49,12 +51,16 @@ final class WorkloadRunner {
         store: BattLensStore,
         options: WorkloadTestOptions,
         batteryReader: @escaping BatterySnapshotReader = { try BatteryReader.readSnapshot(now: $0) },
+        systemContextReader: @escaping SystemContextReader = { runID, capturePoint, date, sample in
+            WorkloadSystemContext.capture(runID: runID, capturePoint: capturePoint, now: date, sample: sample)
+        },
         outputWriter: @escaping OutputWriter = { print($0) },
         installSignalHandlers: Bool = true
     ) {
         self.store = store
         self.options = options
         self.batteryReader = batteryReader
+        self.systemContextReader = systemContextReader
         self.outputWriter = outputWriter
         self.shouldInstallSignalHandlers = installSignalHandlers
     }
@@ -107,6 +113,8 @@ final class WorkloadRunner {
         try store.appendSample(latestSample)
         try appendEvent(runID: runID, kind: .sample, message: "Sampled battery", batteryLevel: latestSample.level)
         samples.append(latestSample)
+        let startContext = try appendContext(runID: runID, capturePoint: .start, sample: latestSample)
+        var lastThermalState = startContext.thermalState
 
         do {
             if options.verbose {
@@ -160,6 +168,12 @@ final class WorkloadRunner {
                     )
 
                     latestSample = try sample(runID: runID, at: Date(), samples: &samples)
+                    let phaseContext = systemContextReader(runID, .phase, Date(), latestSample)
+                    if phaseContext.thermalState != lastThermalState {
+                        try store.appendWorkloadContext(phaseContext)
+                        lastThermalState = phaseContext.thermalState
+                    }
+
                     lastSampleAt = latestSample.timestamp
                     stopReason = stopReasonToApply(latestSample: latestSample, deadline: deadline)
 
@@ -176,6 +190,7 @@ final class WorkloadRunner {
 
             let resolvedStopReason = stopReason ?? .durationReached
             let status: WorkloadRunStatus = resolvedStopReason == .signal ? .interrupted : .completed
+            _ = try appendContext(runID: runID, capturePoint: .end, sample: latestSample)
             let completedRun = makeFinalRun(
                 id: runID,
                 startedAt: startedAt,
@@ -196,6 +211,7 @@ final class WorkloadRunner {
 
             return WorkloadTestResult(run: completedRun, samples: samples)
         } catch {
+            _ = try? appendContext(runID: runID, capturePoint: .failed, sample: latestSample)
             let failedRun = makeFinalRun(
                 id: runID,
                 startedAt: startedAt,
@@ -260,6 +276,17 @@ final class WorkloadRunner {
                 batteryLevel: batteryLevel
             )
         )
+    }
+
+    @discardableResult
+    private func appendContext(
+        runID: UUID,
+        capturePoint: WorkloadContextCapturePoint,
+        sample: BatterySample?
+    ) throws -> WorkloadSystemContext {
+        let context = systemContextReader(runID, capturePoint, Date(), sample)
+        try store.appendWorkloadContext(context)
+        return context
     }
 
     private func completedMessage(for result: WorkloadPrimitiveResult) -> String {

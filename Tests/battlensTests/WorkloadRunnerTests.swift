@@ -32,6 +32,7 @@ func workloadRunnerCompletesRunAndStoresEventsAndSamples() throws {
     let result = try runner.run()
     let runs = try store.loadWorkloadRuns()
     let events = try store.loadWorkloadEvents()
+    let contexts = try store.loadWorkloadContexts()
     let samples = try store.loadSamples()
 
     #expect(runs.count == 1)
@@ -50,6 +51,8 @@ func workloadRunnerCompletesRunAndStoresEventsAndSamples() throws {
     #expect(events.contains { $0.kind == .phaseStarted })
     #expect(events.contains { $0.kind == .phaseCompleted })
     #expect(events.contains { $0.kind == .runCompleted })
+    #expect(contexts.map(\.capturePoint).contains(.start))
+    #expect(contexts.map(\.capturePoint).contains(.end))
     #expect(!FileManager.default.fileExists(atPath: WorkloadPrimitives.tempDirectory(rootURL: rootURL).path))
 }
 
@@ -168,6 +171,7 @@ func workloadRunnerStoresFailedRunWhenStartedRunErrors() throws {
     #expect(didThrow)
     #expect(run.status == .failed)
     #expect(run.stopReason == .error)
+    #expect(try store.loadWorkloadContexts().contains { $0.capturePoint == .failed })
     #expect(try store.loadWorkloadEvents().contains { $0.kind == .error })
 }
 
