@@ -47,6 +47,18 @@ struct ParsedArguments {
         return value
     }
 
+    func double(_ key: String, default defaultValue: Double) throws -> Double {
+        guard let rawValue = options[key] else {
+            return defaultValue
+        }
+
+        guard let value = Double(rawValue) else {
+            throw BattLensError.message("Option --\(key) expects a number.")
+        }
+
+        return value
+    }
+
     func string(_ key: String) -> String? {
         options[key]
     }
@@ -73,6 +85,35 @@ do {
         let snapshot = try BatteryReader.readSnapshot()
         try store.appendSample(snapshot)
         print("Logged \(String(format: "%.1f%%", snapshot.level)) at \(Formatters.timestamp.string(from: snapshot.timestamp)) (\(snapshot.powerSource)).")
+
+    case "test":
+        if parsed.hasFlag("list-profiles") {
+            printWorkloadProfiles()
+            break
+        }
+
+        let profileName = parsed.string("profile") ?? "office"
+        guard let profile = WorkloadProfileCatalog.profile(named: profileName) else {
+            throw BattLensError.message(
+                "Unknown workload profile: \(profileName). Run `battlens test --list-profiles` to see available profiles."
+            )
+        }
+
+        let duration = try DurationParser.parse(parsed.string("duration") ?? "1h")
+        let interval = TimeInterval(try parsed.int("interval", default: 30))
+        let stopAt = try parsed.double("stop-at", default: 20)
+
+        let options = WorkloadTestOptions(
+            profile: profile,
+            requestedDuration: duration,
+            sampleInterval: interval,
+            stopAtBatteryLevel: stopAt,
+            allowPluggedIn: parsed.hasFlag("allow-plugged-in"),
+            verbose: parsed.hasFlag("verbose")
+        )
+        let runner = WorkloadRunner(store: store, options: options)
+        let result = try runner.run()
+        print(WorkloadTestSummaryRenderer.render(result: result, dataDirectory: store.rootURL))
 
     case "track":
         let interval = try parsed.int("interval", default: 300)
@@ -190,6 +231,7 @@ func printHelp(to stream: UnsafeMutablePointer<FILE> = stdout) {
       help                      Show this help text
       where                     Print the data directory
       snapshot                  Record a single battery sample now
+      test                      Run a controlled battery workload test
       track                     Run the tracker in the foreground
       report                    Render charts plus charge and discharge estimates
       export                    Export all raw stored data as CSV
@@ -199,6 +241,9 @@ func printHelp(to stream: UnsafeMutablePointer<FILE> = stdout) {
       uninstall-agent           Remove the launchd agent
 
     Key options:
+      battlens test --profile office --duration 1h --stop-at 20
+      battlens test --profile developer --duration 90m --interval 30 --verbose
+      battlens test --list-profiles
       battlens track --interval 300 --verbose
       battlens track --interval 60 --duration 180
       battlens report --days 7 --sessions 8
@@ -212,4 +257,15 @@ func printHelp(to stream: UnsafeMutablePointer<FILE> = stdout) {
     """
 
     fputs(text + "\n", stream)
+}
+
+func printWorkloadProfiles() {
+    var lines = ["Available workload profiles:"]
+
+    for profile in WorkloadProfileCatalog.all {
+        let duration = formatDuration(profile.cycleDuration)
+        lines.append("  \(profile.name.padding(toLength: 12, withPad: " ", startingAt: 0)) \(duration.padding(toLength: 7, withPad: " ", startingAt: 0)) \(profile.description)")
+    }
+
+    print(lines.joined(separator: "\n"))
 }
