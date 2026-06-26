@@ -325,7 +325,8 @@ private struct DashboardRenderer {
         let chartHeight = showSessions ? 7 : 5
         let todayAwake = formatDuration(data.awakeDuration(on: Calendar.current.startOfDay(for: data.now)))
         let fullChargeEstimate = data.fullChargeAwakeEstimate().map(formatDuration) ?? "n/a"
-        let summaryContent = currentStatusLines(sample: sample) + ["", "Awake today  \(todayAwake)", "Full charge  \(fullChargeEstimate)"]
+        let unpluggedAwake = unpluggedAwakeLine(data.latestUnpluggedAwakePeriod(currentSample: frame.liveSample))
+        let summaryContent = currentStatusLines(sample: sample) + ["", "Awake today  \(todayAwake)", unpluggedAwake, "Full charge  \(fullChargeEstimate)"]
 
         let chart = panel(
             title: "Battery \(rangeLabel)",
@@ -477,6 +478,15 @@ private struct DashboardRenderer {
             "Full charge  \(estimate)",
             "Charge pace  \(chargePace)"
         ]
+    }
+
+    private func unpluggedAwakeLine(_ period: UnpluggedAwakePeriod?) -> String {
+        guard let period else {
+            return "Since unplug  n/a"
+        }
+
+        let label = period.isActive ? "Since unplug" : "Last unplug"
+        return "\(label)  \(formatDuration(period.awakeDuration))"
     }
 
     private func compactSessionLines(limit: Int, width: Int) -> [String] {

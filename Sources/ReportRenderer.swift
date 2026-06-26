@@ -27,6 +27,23 @@ struct ReportRenderer {
     let state: TrackerState?
     let useColor: Bool
     let now: Date
+    let liveSample: BatterySample?
+
+    init(
+        samples: [BatterySample],
+        awakeSpans: [AwakeSpan],
+        state: TrackerState?,
+        useColor: Bool,
+        now: Date,
+        liveSample: BatterySample? = nil
+    ) {
+        self.samples = samples
+        self.awakeSpans = awakeSpans
+        self.state = state
+        self.useColor = useColor
+        self.now = now
+        self.liveSample = liveSample
+    }
 
     func render(days: Int, sessionLimit: Int) -> String {
         let reportData = BattLensReportData(samples: samples, awakeSpans: awakeSpans, state: state, now: now)
@@ -37,9 +54,10 @@ struct ReportRenderer {
         lines.append(style("Battery history, awake time, and charge-state tracking for macOS", .muted))
         lines.append("")
 
-        if let latest = reportData.latestSample {
-            lines.append(currentStatusLine(for: latest))
-            lines.append("Latest sample: \(Formatters.timestamp.string(from: latest.timestamp))")
+        if let sample = liveSample ?? reportData.latestSample {
+            lines.append(sectionTitle("Now"))
+            lines.append(contentsOf: currentStatusLines(for: sample, reportData: reportData))
+            lines.append("\(liveSample == nil ? "Latest" : "Current") sample: \(Formatters.timestamp.string(from: sample.timestamp))")
         } else {
             lines.append("No samples recorded yet. Run `battlens track` or `battlens snapshot` to start logging.")
         }
@@ -178,7 +196,7 @@ struct ReportRenderer {
         }
     }
 
-    private func currentStatusLine(for sample: BatterySample) -> String {
+    private func currentStatusLines(for sample: BatterySample, reportData: BattLensReportData) -> [String] {
         let level = style(String(format: "%.1f%%", sample.level), levelColor(for: sample.level), bold: true)
         let timing: String
 
@@ -195,7 +213,29 @@ struct ReportRenderer {
             timing = "state unavailable"
         }
 
-        return "Now: \(level)  \(sample.powerSource)  \(sample.powerFlowState.statusText)  \(timing)"
+        let todayStart = Calendar.current.startOfDay(for: reportData.now)
+        let todayAwake = formatDuration(reportData.awakeDuration(on: todayStart))
+        let unpluggedAwake = unpluggedAwakeText(reportData.latestUnpluggedAwakePeriod(currentSample: liveSample))
+        let fullChargeEstimate = reportData.fullChargeAwakeEstimate().map(formatDuration) ?? "n/a"
+
+        return [
+            "Level        \(level)",
+            "Power        \(sample.powerSource)",
+            "State        \(sample.powerFlowState.statusText)",
+            "Time         \(timing)",
+            "",
+            "Awake today  \(todayAwake)",
+            "\(unpluggedAwake.label)  \(unpluggedAwake.value)",
+            "Full charge  \(fullChargeEstimate)"
+        ]
+    }
+
+    private func unpluggedAwakeText(_ period: UnpluggedAwakePeriod?) -> (label: String, value: String) {
+        guard let period else {
+            return ("Since unplug", "n/a")
+        }
+
+        return (period.isActive ? "Since unplug" : "Last unplug", formatDuration(period.awakeDuration))
     }
 
     private func renderDischargeSessions(sessions: [ChargeSession], limit: Int) -> [String] {

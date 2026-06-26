@@ -564,6 +564,37 @@ func reportShowsAggregateDischargeEstimateAcrossSessions() {
 }
 
 @Test
+func reportShowsNowBlockWithUnpluggedAwakeTime() {
+    let pluggedIn = Date(timeIntervalSince1970: 0)
+    let unplugged = Date(timeIntervalSince1970: 600)
+    let now = Date(timeIntervalSince1970: 4_200)
+
+    let renderer = ReportRenderer(
+        samples: [
+            calculationSample(timestamp: pluggedIn, level: 90, powerSource: "AC Power", isCharging: true),
+            calculationSample(timestamp: unplugged, level: 90, powerSource: "Battery Power", isCharging: false),
+            calculationSample(timestamp: now, level: 80, powerSource: "Battery Power", isCharging: false)
+        ],
+        awakeSpans: [
+            AwakeSpan(start: pluggedIn, end: now)
+        ],
+        state: nil,
+        useColor: false,
+        now: now
+    )
+
+    let report = renderer.render(days: 1, sessionLimit: 5)
+
+    #expect(report.contains("Now"))
+    #expect(report.contains("Level        80.0%"))
+    #expect(report.contains("Power        Battery Power"))
+    #expect(report.contains("State        on battery"))
+    #expect(report.contains("Awake today  1h 10m"))
+    #expect(report.contains("Since unplug  1h 0m"))
+    #expect(report.contains("Full charge  10h 0m"))
+}
+
+@Test
 func reportDataProvidesSharedDashboardCalculations() throws {
     let start = Date(timeIntervalSince1970: 0)
     let end = Date(timeIntervalSince1970: 3_600)
@@ -609,4 +640,105 @@ func reportDataProvidesSharedDashboardCalculations() throws {
     #expect(abs((data.averageDischargeRatePercentPerHour() ?? 0) - 10.0) < 0.001)
     #expect(abs((data.fullChargeAwakeEstimate() ?? 0) - 36_000) < 0.001)
     #expect(abs((data.awakeDurations(days: 1).first?.1 ?? 0) - 3_600) < 0.001)
+}
+
+@Test
+func unpluggedAwakePeriodContinuesAcrossSleepBoundaries() throws {
+    let pluggedIn = Date(timeIntervalSince1970: 0)
+    let unplugged = Date(timeIntervalSince1970: 100)
+    let beforeSleep = Date(timeIntervalSince1970: 3_600)
+    let afterWake = Date(timeIntervalSince1970: 7_200)
+    let now = Date(timeIntervalSince1970: 10_800)
+
+    let data = BattLensReportData(
+        samples: [
+            calculationSample(timestamp: pluggedIn, level: 91, powerSource: "AC Power", isCharging: true),
+            calculationSample(timestamp: unplugged, level: 90, powerSource: "Battery Power", isCharging: false),
+            calculationSample(timestamp: beforeSleep, level: 84, powerSource: "Battery Power", isCharging: false),
+            calculationSample(timestamp: afterWake, level: 83, powerSource: "Battery Power", isCharging: false)
+        ],
+        awakeSpans: [
+            AwakeSpan(start: pluggedIn, end: beforeSleep),
+            AwakeSpan(start: afterWake, end: now)
+        ],
+        state: nil,
+        now: now
+    )
+
+    let period = try #require(data.latestUnpluggedAwakePeriod())
+
+    #expect(period.unpluggedAt == unplugged)
+    #expect(period.end == now)
+    #expect(period.isActive)
+    #expect(abs(period.awakeDuration - 7_100) < 0.001)
+}
+
+@Test
+func unpluggedAwakePeriodEndsAtReplugSample() throws {
+    let pluggedIn = Date(timeIntervalSince1970: 0)
+    let unplugged = Date(timeIntervalSince1970: 100)
+    let replugged = Date(timeIntervalSince1970: 1_200)
+    let now = Date(timeIntervalSince1970: 2_000)
+
+    let data = BattLensReportData(
+        samples: [
+            calculationSample(timestamp: pluggedIn, level: 80, powerSource: "AC Power", isCharging: true),
+            calculationSample(timestamp: unplugged, level: 80, powerSource: "Battery Power", isCharging: false),
+            calculationSample(timestamp: replugged, level: 76, powerSource: "AC Power", isCharging: true)
+        ],
+        awakeSpans: [
+            AwakeSpan(start: pluggedIn, end: now)
+        ],
+        state: nil,
+        now: now
+    )
+
+    let period = try #require(data.latestUnpluggedAwakePeriod())
+
+    #expect(period.unpluggedAt == unplugged)
+    #expect(period.end == replugged)
+    #expect(!period.isActive)
+    #expect(abs(period.awakeDuration - 1_100) < 0.001)
+}
+
+@Test
+func unpluggedAwakePeriodUsesLiveCurrentSample() throws {
+    let pluggedIn = Date(timeIntervalSince1970: 0)
+    let unplugged = Date(timeIntervalSince1970: 100)
+    let now = Date(timeIntervalSince1970: 1_200)
+
+    let data = BattLensReportData(
+        samples: [
+            calculationSample(timestamp: pluggedIn, level: 80, powerSource: "AC Power", isCharging: true),
+            calculationSample(timestamp: unplugged, level: 80, powerSource: "Battery Power", isCharging: false)
+        ],
+        awakeSpans: [
+            AwakeSpan(start: pluggedIn, end: now)
+        ],
+        state: nil,
+        now: now
+    )
+
+    let period = try #require(
+        data.latestUnpluggedAwakePeriod(
+            currentSample: calculationSample(timestamp: now, level: 76, powerSource: "AC Power", isCharging: true)
+        )
+    )
+
+    #expect(period.unpluggedAt == unplugged)
+    #expect(period.end == now)
+    #expect(!period.isActive)
+    #expect(abs(period.awakeDuration - 1_100) < 0.001)
+}
+
+private func calculationSample(timestamp: Date, level: Double, powerSource: String, isCharging: Bool) -> BatterySample {
+    BatterySample(
+        timestamp: timestamp,
+        level: level,
+        currentCapacity: Int(level),
+        maxCapacity: 100,
+        isCharging: isCharging,
+        powerSource: powerSource,
+        timeRemainingMinutes: nil
+    )
 }

@@ -98,6 +98,13 @@ struct AwakeSpan: Codable {
     }
 }
 
+struct UnpluggedAwakePeriod {
+    let unpluggedAt: Date
+    let end: Date
+    let awakeDuration: TimeInterval
+    let isActive: Bool
+}
+
 struct TrackerState: Codable {
     var activeAwakeStart: Date?
     var lastSampleAt: Date?

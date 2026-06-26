@@ -175,12 +175,15 @@ do {
         }
 
         let plain = parsed.hasFlag("plain") || ProcessInfo.processInfo.environment["NO_COLOR"] != nil || isatty(STDOUT_FILENO) == 0
+        let now = Date()
+        let liveSample = try? BatteryReader.readSnapshot(now: now)
         let renderer = ReportRenderer(
             samples: try store.loadSamples(),
             awakeSpans: try store.loadAwakeSpans(),
             state: try store.loadState(),
             useColor: !plain,
-            now: Date()
+            now: now,
+            liveSample: liveSample
         )
         print(renderer.render(days: days, sessionLimit: sessionLimit))
 

@@ -92,4 +92,63 @@ struct BattLensReportData {
 
         return totalGain / totalElapsed * 3600
     }
+
+    func latestUnpluggedAwakePeriod(currentSample: BatterySample? = nil) -> UnpluggedAwakePeriod? {
+        let effectiveSamples = samplesForCurrentTimeline(currentSample: currentSample)
+        var currentUnpluggedAt: Date?
+        var latestPeriod: UnpluggedAwakePeriod?
+
+        for sample in effectiveSamples {
+            if sample.isOnBattery {
+                if currentUnpluggedAt == nil {
+                    currentUnpluggedAt = sample.timestamp
+                }
+                continue
+            }
+
+            guard let unpluggedAt = currentUnpluggedAt else {
+                continue
+            }
+
+            latestPeriod = unpluggedAwakePeriod(
+                unpluggedAt: unpluggedAt,
+                end: sample.timestamp,
+                isActive: false
+            )
+            currentUnpluggedAt = nil
+        }
+
+        if let unpluggedAt = currentUnpluggedAt {
+            return unpluggedAwakePeriod(
+                unpluggedAt: unpluggedAt,
+                end: max(now, unpluggedAt),
+                isActive: true
+            )
+        }
+
+        return latestPeriod
+    }
+
+    private func samplesForCurrentTimeline(currentSample: BatterySample?) -> [BatterySample] {
+        var effectiveSamples = samples.filter { $0.timestamp <= now }
+
+        if let currentSample, currentSample.timestamp <= now {
+            effectiveSamples.removeAll { $0.timestamp == currentSample.timestamp }
+            effectiveSamples.append(currentSample)
+        }
+
+        return effectiveSamples.sorted { $0.timestamp < $1.timestamp }
+    }
+
+    private func unpluggedAwakePeriod(unpluggedAt: Date, end: Date, isActive: Bool) -> UnpluggedAwakePeriod {
+        let boundedEnd = max(unpluggedAt, end)
+        let awakeDuration = SessionAnalyzer.overlapDuration(of: mergedAwakeSpans, within: unpluggedAt..<boundedEnd)
+
+        return UnpluggedAwakePeriod(
+            unpluggedAt: unpluggedAt,
+            end: boundedEnd,
+            awakeDuration: awakeDuration,
+            isActive: isActive
+        )
+    }
 }
