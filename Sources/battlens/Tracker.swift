@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 import IOKit
 import IOKit.ps
@@ -204,7 +203,7 @@ final class TrackerService: @unchecked Sendable {
                 print("[\(Formatters.timestamp.string(from: now))] system sleeping")
             }
         } catch {
-            fputs("battlens: \(error.localizedDescription)\n", stderr)
+            Console.error("battlens: \(error.localizedDescription)")
         }
     }
 
@@ -219,7 +218,7 @@ final class TrackerService: @unchecked Sendable {
                 print("[\(Formatters.timestamp.string(from: now))] system woke")
             }
         } catch {
-            fputs("battlens: \(error.localizedDescription)\n", stderr)
+            Console.error("battlens: \(error.localizedDescription)")
         }
     }
 
@@ -247,7 +246,7 @@ final class TrackerService: @unchecked Sendable {
                 print("[\(Formatters.timestamp.string(from: now))] power source changed to \(snapshot.powerSource) (\(chargingState))")
             }
         } catch {
-            fputs("battlens: \(error.localizedDescription)\n", stderr)
+            Console.error("battlens: \(error.localizedDescription)")
         }
     }
 
@@ -259,7 +258,7 @@ final class TrackerService: @unchecked Sendable {
                 try self.sample(at: now)
                 try self.persistState(at: now)
             } catch {
-                fputs("battlens: \(error.localizedDescription)\n", stderr)
+                Console.error("battlens: \(error.localizedDescription)")
             }
         }
     }
@@ -301,7 +300,7 @@ final class TrackerService: @unchecked Sendable {
             try closeAwakeSpan(at: now)
             try store.clearState()
         } catch {
-            fputs("battlens: \(error.localizedDescription)\n", stderr)
+            Console.error("battlens: \(error.localizedDescription)")
         }
 
         if verbose {

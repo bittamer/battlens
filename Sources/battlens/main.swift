@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 
 struct ParsedArguments {
@@ -295,12 +294,12 @@ do {
         throw BattLensError.message("Unknown command: \(parsed.command ?? "")")
     }
 } catch {
-    fputs("battlens: \(error.localizedDescription)\n", stderr)
-    printHelp(to: stderr)
+    Console.error("battlens: \(error.localizedDescription)")
+    printHelp(to: .standardError)
     exit(1)
 }
 
-func printHelp(to stream: UnsafeMutablePointer<FILE> = stdout) {
+func printHelp(to stream: FileHandle = .standardOutput) {
     let text = """
     battlens
 
@@ -342,7 +341,7 @@ func printHelp(to stream: UnsafeMutablePointer<FILE> = stdout) {
       BATTLENS_DATA_DIR         Override the default data directory
     """
 
-    fputs(text + "\n", stream)
+    stream.write(Data((text + "\n").utf8))
 }
 
 func printWorkloadProfiles() {

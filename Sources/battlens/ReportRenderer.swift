@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 
 enum Formatters {
@@ -382,8 +381,11 @@ struct ReportRenderer {
             return value
         }
 
-        var windowSize = winsize()
-        return ioctl(STDOUT_FILENO, TIOCGWINSZ, &windowSize) == 0 ? max(40, Int(windowSize.ws_col)) : 80
+        guard let windowSize = TerminalSize.queryWindowSize() else {
+            return 80
+        }
+
+        return max(40, Int(windowSize.columns))
     }
 
     private func formatRate(_ rate: Double) -> String {

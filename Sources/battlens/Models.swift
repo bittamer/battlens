@@ -1,5 +1,13 @@
 import Foundation
-import IOKit.ps
+
+/// Power source names as macOS reports them in `kIOPSPowerSourceStateKey`.
+/// The values match `kIOPSACPowerValue`, `kIOPSBatteryPowerValue`, and
+/// `kIOPSOffLineValue`. Stored samples use these strings on every platform.
+enum PowerSourceName {
+    static let ac = "AC Power"
+    static let battery = "Battery Power"
+    static let offline = "Off Line"
+}
 
 struct BatterySample: Codable {
     let timestamp: Date
@@ -15,9 +23,9 @@ struct BatterySample: Codable {
     }
 
     var powerSourceState: PowerSourceState {
-        let normalizedACPower = (kIOPSACPowerValue as String).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let normalizedBatteryPower = (kIOPSBatteryPowerValue as String).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let normalizedOfflinePower = "off line"
+        let normalizedACPower = PowerSourceName.ac.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalizedBatteryPower = PowerSourceName.battery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalizedOfflinePower = PowerSourceName.offline.lowercased()
 
         if normalizedPowerSource == normalizedBatteryPower || normalizedPowerSource.contains("battery") {
             return .battery

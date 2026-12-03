@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 
 struct DashboardOptions {
@@ -808,7 +807,7 @@ private final class RawTerminal {
 
         repeat {
             var byte: UInt8 = 0
-            let result = Darwin.read(STDIN_FILENO, &byte, 1)
+            let result = read(STDIN_FILENO, &byte, 1)
             if result == 1 {
                 return byte
             }
@@ -828,7 +827,7 @@ private final class RawTerminal {
     }
 }
 
-private struct TerminalSize {
+struct TerminalSize {
     let columns: UInt16
     let rows: UInt16
 
@@ -840,12 +839,24 @@ private struct TerminalSize {
             return TerminalSize(columns: columns, rows: rows)
         }
 
-        var windowSize = winsize()
-        if ioctl(STDOUT_FILENO, TIOCGWINSZ, &windowSize) == 0, windowSize.ws_col > 0, windowSize.ws_row > 0 {
-            return TerminalSize(columns: windowSize.ws_col, rows: windowSize.ws_row)
+        if let windowSize = queryWindowSize(), windowSize.columns > 0, windowSize.rows > 0 {
+            return windowSize
         }
 
         return TerminalSize(columns: 100, rows: 32)
+    }
+
+    /// Asks the kernel for the size of the terminal on standard output.
+    /// Returns nil when standard output is not a terminal.
+    static func queryWindowSize() -> TerminalSize? {
+        var windowSize = winsize()
+        // glibc declares the request parameter as UInt and imports
+        // TIOCGWINSZ as a signed integer, so convert explicitly.
+        guard ioctl(STDOUT_FILENO, UInt(TIOCGWINSZ), &windowSize) == 0 else {
+            return nil
+        }
+
+        return TerminalSize(columns: windowSize.ws_col, rows: windowSize.ws_row)
     }
 }
 
@@ -949,7 +960,7 @@ private func writeTerminalString(_ string: String) {
 
         var bytesWritten = 0
         while bytesWritten < rawBuffer.count {
-            let result = Darwin.write(
+            let result = write(
                 STDOUT_FILENO,
                 baseAddress.advanced(by: bytesWritten),
                 rawBuffer.count - bytesWritten

@@ -1,4 +1,4 @@
-import Darwin
+import Foundation
 
 func processIsRunning(_ pid: Int32) -> Bool {
     guard pid > 0 else {
