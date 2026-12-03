@@ -16,7 +16,8 @@ enum RawDataCSVExporter {
         "last_sample_at",
         "sample_interval_seconds",
         "tracker_pid",
-        "state_updated_at"
+        "state_updated_at",
+        "capacity_unit"
     ]
 
     static func render(store: BattLensStore) throws -> String {
@@ -47,7 +48,8 @@ enum RawDataCSVExporter {
                 "",
                 "",
                 "",
-                ""
+                "",
+                sample.capacityUnit ?? ""
             ]
         })
 
@@ -63,6 +65,7 @@ enum RawDataCSVExporter {
                 "",
                 timestampFormatter.string(from: span.start),
                 timestampFormatter.string(from: span.end),
+                "",
                 "",
                 "",
                 "",
@@ -87,7 +90,8 @@ enum RawDataCSVExporter {
                 state.lastSampleAt.map { timestampFormatter.string(from: $0) } ?? "",
                 String(state.sampleInterval),
                 String(state.trackerPID),
-                timestampFormatter.string(from: state.updatedAt)
+                timestampFormatter.string(from: state.updatedAt),
+                ""
             ])
         }
 

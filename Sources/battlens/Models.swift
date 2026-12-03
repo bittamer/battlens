@@ -17,6 +17,29 @@ struct BatterySample: Codable {
     let isCharging: Bool
     let powerSource: String
     let timeRemainingMinutes: Int?
+    /// Unit of `currentCapacity` and `maxCapacity`: "mAh", "mWh", or "percent".
+    /// Nil in records written on macOS, where the values are percentages.
+    let capacityUnit: String?
+
+    init(
+        timestamp: Date,
+        level: Double,
+        currentCapacity: Int,
+        maxCapacity: Int,
+        isCharging: Bool,
+        powerSource: String,
+        timeRemainingMinutes: Int?,
+        capacityUnit: String? = nil
+    ) {
+        self.timestamp = timestamp
+        self.level = level
+        self.currentCapacity = currentCapacity
+        self.maxCapacity = maxCapacity
+        self.isCharging = isCharging
+        self.powerSource = powerSource
+        self.timeRemainingMinutes = timeRemainingMinutes
+        self.capacityUnit = capacityUnit
+    }
 
     private var normalizedPowerSource: String {
         powerSource.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
