@@ -15,13 +15,11 @@ let package = Package(
     ],
     targets: [
         .executableTarget(
-            name: "battlens",
-            path: "Sources"
+            name: "battlens"
         ),
         .testTarget(
             name: "battlensTests",
-            dependencies: ["battlens"],
-            path: "Tests"
+            dependencies: ["battlens"]
         ),
     ]
 )
