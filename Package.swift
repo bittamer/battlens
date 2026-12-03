@@ -14,8 +14,15 @@ let package = Package(
         ),
     ],
     targets: [
+        // libsystemd (sd-bus) plus timerfd and netlink headers for the Linux
+        // observers. No pkgConfig: the module map's link line is enough on
+        // Linux, and macOS never builds this target.
+        .systemLibrary(name: "CBattLensLinux"),
         .executableTarget(
-            name: "battlens"
+            name: "battlens",
+            dependencies: [
+                .target(name: "CBattLensLinux", condition: .when(platforms: [.linux])),
+            ]
         ),
         .testTarget(
             name: "battlensTests",

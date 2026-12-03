@@ -1,0 +1,5 @@
+module CBattLensLinux [system] {
+    header "shim.h"
+    link "systemd"
+    export *
+}
