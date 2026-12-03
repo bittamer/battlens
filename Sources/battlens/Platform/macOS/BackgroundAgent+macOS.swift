@@ -1,6 +1,7 @@
+#if os(macOS)
 import Foundation
 
-enum LaunchAgentManager {
+enum BackgroundAgent {
     static let label = "com.battlens.agent"
 
     static func install(store: BattLensStore, executablePath: String, interval: Int) throws {
@@ -44,6 +45,10 @@ enum LaunchAgentManager {
         try FileManager.default.removeItem(at: plistURL)
     }
 
+    static func displayPath() throws -> String {
+        try plistURL().path
+    }
+
     static func plistURL() throws -> URL {
         URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
             .appendingPathComponent("Library", isDirectory: true)
@@ -74,3 +79,4 @@ enum LaunchAgentManager {
         ]
     }
 }
+#endif

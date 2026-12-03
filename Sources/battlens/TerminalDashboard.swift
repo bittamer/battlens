@@ -110,7 +110,7 @@ final class TerminalDashboard {
         case .character("i"), .character("I"):
             try installAgent()
         case .character("u"), .character("U"):
-            try LaunchAgentManager.uninstall()
+            try BackgroundAgent.uninstall()
             try reload()
             statusMessage = "Launch agent removed"
         case .character("e"), .character("E"):
@@ -141,7 +141,7 @@ final class TerminalDashboard {
     private func installAgent() throws {
         let interval = max(1, Int(options.refreshInterval.rounded()))
         let executablePath = resolvedExecutablePath()
-        try LaunchAgentManager.install(store: store, executablePath: executablePath, interval: interval)
+        try BackgroundAgent.install(store: store, executablePath: executablePath, interval: interval)
         try reload()
         statusMessage = "Launch agent installed"
     }

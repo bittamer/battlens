@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import IOKit.ps
 
@@ -140,3 +141,4 @@ enum BatteryReader {
         throw BattLensError.message("Battery sample had an invalid \(key) value.")
     }
 }
+#endif

@@ -283,11 +283,11 @@ do {
         }
 
         let executablePath = parsed.string("executable") ?? URL(fileURLWithPath: CommandLine.arguments[0]).path
-        try LaunchAgentManager.install(store: store, executablePath: executablePath, interval: interval)
-        print("Installed launch agent at \(try LaunchAgentManager.plistURL().path)")
+        try BackgroundAgent.install(store: store, executablePath: executablePath, interval: interval)
+        print("Installed launch agent at \(try BackgroundAgent.displayPath())")
 
     case "uninstall-agent":
-        try LaunchAgentManager.uninstall()
+        try BackgroundAgent.uninstall()
         print("Removed BattLens launch agent.")
 
     default:
