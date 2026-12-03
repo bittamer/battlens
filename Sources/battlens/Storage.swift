@@ -22,10 +22,10 @@ final class BattLensStore {
         self.logsURL = resolvedRoot.appendingPathComponent("logs", isDirectory: true)
 
         try FileManager.default.createDirectory(at: resolvedRoot, withIntermediateDirectories: true, attributes: nil)
-        try FileManager.default.createDirectory(at: logsURL, withIntermediateDirectories: true, attributes: nil)
     }
 
     static func defaultRootURL() throws -> URL {
+        #if os(macOS)
         if let override = ProcessInfo.processInfo.environment["BATTLENS_DATA_DIR"], !override.isEmpty {
             return URL(fileURLWithPath: override, isDirectory: true)
         }
@@ -35,6 +35,13 @@ final class BattLensStore {
         }
 
         return baseURL.appendingPathComponent("battlens", isDirectory: true)
+        #else
+        let path = PlatformInfo.linuxDataDirectoryPath(
+            environment: ProcessInfo.processInfo.environment,
+            homeDirectory: NSHomeDirectory()
+        )
+        return URL(fileURLWithPath: path, isDirectory: true)
+        #endif
     }
 
     func appendSample(_ sample: BatterySample) throws {

@@ -7,6 +7,7 @@ enum LaunchAgentManager {
         let plistURL = try plistURL()
         let plist = try launchAgentPlist(store: store, executablePath: executablePath, interval: interval)
         let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try FileManager.default.createDirectory(at: store.logsURL, withIntermediateDirectories: true, attributes: nil)
         try FileManager.default.createDirectory(at: plistURL.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: nil)
         try data.write(to: plistURL, options: .atomic)
 
