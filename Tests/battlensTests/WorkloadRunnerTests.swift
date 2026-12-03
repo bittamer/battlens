@@ -25,6 +25,7 @@ func workloadRunnerCompletesRunAndStoresEventsAndSamples() throws {
             defer { sampleIndex += 1 }
             return runnerSample(level: 80 - Double(sampleIndex), timestamp: date, powerSource: "Battery Power")
         },
+        systemContextReader: runnerTestContext,
         outputWriter: { _ in },
         installSignalHandlers: false
     )
@@ -77,6 +78,7 @@ func workloadRunnerStopsAtBatteryThreshold() throws {
         batteryReader: { date in
             runnerSample(level: levels.next(), timestamp: date, powerSource: "Battery Power")
         },
+        systemContextReader: runnerTestContext,
         outputWriter: { _ in },
         installSignalHandlers: false
     )
@@ -108,6 +110,7 @@ func workloadRunnerRejectsPluggedInRunsByDefaultWithoutWritingRunRecords() throw
         batteryReader: { date in
             runnerSample(level: 80, timestamp: date, powerSource: "AC Power")
         },
+        systemContextReader: runnerTestContext,
         outputWriter: { _ in },
         installSignalHandlers: false
     )
@@ -153,6 +156,7 @@ func workloadRunnerStoresFailedRunWhenStartedRunErrors() throws {
 
             return runnerSample(level: 80, timestamp: date, powerSource: "Battery Power")
         },
+        systemContextReader: runnerTestContext,
         outputWriter: { _ in },
         installSignalHandlers: false
     )
@@ -198,6 +202,7 @@ func workloadRunnerRunsCachedNetworkPhaseWhenEnabled() throws {
             defer { sampleIndex += 1 }
             return runnerSample(level: 80 - Double(sampleIndex), timestamp: date, powerSource: "Battery Power")
         },
+        systemContextReader: runnerTestContext,
         outputWriter: { _ in },
         installSignalHandlers: false
     )
@@ -236,6 +241,31 @@ private func cachedNetworkTestProfile() -> WorkloadProfile {
         phases: [
             WorkloadPhase(label: "Cached Network", kind: .cachedNetwork, duration: 0.01, megabytes: 1, recordCount: 2)
         ]
+    )
+}
+
+/// A fixed context, so runner tests never read the host's sysctl or sysfs.
+/// The real capture is slow enough under a parallel test run to use up the
+/// 30 ms these tests give a whole workload run.
+private func runnerTestContext(
+    runID: UUID,
+    capturePoint: WorkloadContextCapturePoint,
+    date: Date,
+    sample: BatterySample?
+) -> WorkloadSystemContext {
+    WorkloadSystemContext(
+        id: UUID(),
+        runID: runID,
+        capturedAt: date,
+        capturePoint: capturePoint,
+        osVersion: "test",
+        modelIdentifier: nil,
+        processorCount: 1,
+        activeProcessorCount: 1,
+        thermalState: "nominal",
+        lowPowerModeEnabled: nil,
+        powerSource: sample?.powerSource,
+        batteryLevel: sample?.level
     )
 }
 
