@@ -1,7 +1,6 @@
 #if os(Linux)
 import Foundation
 
-/// Placeholder until the DMI, os-release, and thermal zone readers land.
 extension WorkloadSystemContext {
     static func capture(
         runID: UUID,
@@ -9,20 +8,38 @@ extension WorkloadSystemContext {
         now: Date = Date(),
         sample: BatterySample? = nil
     ) -> WorkloadSystemContext {
-        WorkloadSystemContext(
+        let power = LinuxSystemInfo.powerSettings()
+
+        return WorkloadSystemContext(
             id: UUID(),
             runID: runID,
             capturedAt: now,
             capturePoint: capturePoint,
-            osVersion: ProcessInfo.processInfo.operatingSystemVersionString,
-            modelIdentifier: nil,
+            osVersion: kernelRelease(),
+            modelIdentifier: LinuxSystemInfo.modelIdentifier(),
             processorCount: ProcessInfo.processInfo.processorCount,
             activeProcessorCount: ProcessInfo.processInfo.activeProcessorCount,
             thermalState: "n/a",
-            lowPowerModeEnabled: nil,
+            lowPowerModeEnabled: power.lowPowerModeEnabled,
             powerSource: sample?.powerSource,
-            batteryLevel: sample?.level
+            batteryLevel: sample?.level,
+            osName: LinuxSystemInfo.osName(),
+            powerProfile: power.platformProfile,
+            cpuTemperatureCelsius: LinuxSystemInfo.cpuTemperatureCelsius()
         )
+    }
+
+    /// The kernel release, such as `7.2.15-4-omarchy`.
+    private static func kernelRelease() -> String {
+        var name = utsname()
+        guard uname(&name) == 0 else {
+            return "unknown"
+        }
+
+        return withUnsafeBytes(of: &name.release) { buffer in
+            let bytes = buffer.prefix { $0 != 0 }
+            return String(decoding: bytes, as: UTF8.self)
+        }
     }
 }
 #endif

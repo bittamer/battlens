@@ -118,6 +118,47 @@ struct WorkloadSystemContext: Codable, Equatable, Identifiable {
     let lowPowerModeEnabled: Bool?
     let powerSource: String?
     let batteryLevel: Double?
+    /// Distribution name, such as `PRETTY_NAME` from `/etc/os-release`.
+    /// Nil on macOS and in records written before the Linux port.
+    let osName: String?
+    /// Raw ACPI platform profile, such as `balanced`. Nil on macOS.
+    let powerProfile: String?
+    /// CPU package temperature. Nil on macOS.
+    let cpuTemperatureCelsius: Double?
+
+    init(
+        id: UUID,
+        runID: UUID,
+        capturedAt: Date,
+        capturePoint: WorkloadContextCapturePoint,
+        osVersion: String,
+        modelIdentifier: String?,
+        processorCount: Int,
+        activeProcessorCount: Int,
+        thermalState: String,
+        lowPowerModeEnabled: Bool?,
+        powerSource: String?,
+        batteryLevel: Double?,
+        osName: String? = nil,
+        powerProfile: String? = nil,
+        cpuTemperatureCelsius: Double? = nil
+    ) {
+        self.id = id
+        self.runID = runID
+        self.capturedAt = capturedAt
+        self.capturePoint = capturePoint
+        self.osVersion = osVersion
+        self.modelIdentifier = modelIdentifier
+        self.processorCount = processorCount
+        self.activeProcessorCount = activeProcessorCount
+        self.thermalState = thermalState
+        self.lowPowerModeEnabled = lowPowerModeEnabled
+        self.powerSource = powerSource
+        self.batteryLevel = batteryLevel
+        self.osName = osName
+        self.powerProfile = powerProfile
+        self.cpuTemperatureCelsius = cpuTemperatureCelsius
+    }
 }
 
 enum WorkloadContextCapturePoint: String, Codable, Equatable {
