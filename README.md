@@ -96,19 +96,19 @@ The Linux build runs every command the macOS build has. It reads the battery fro
 
 - An x86_64 distro with glibc and systemd. Musl distros and distros without systemd, such as Alpine, Void, and Artix, are not supported.
 - Swift 6.1 or newer.
-- The libsystemd headers and pkg-config to build. The binary links `libsystemd.so.0`, which every systemd distro already has.
+- The libsystemd headers to build. The binary links `libsystemd.so.0`, which every systemd distro already has.
 
-| Distro | Packages |
+| Distro | Package |
 | --- | --- |
-| Arch | `systemd-libs pkgconf` |
-| Debian, Ubuntu | `libsystemd-dev pkg-config` |
-| Fedora | `systemd-devel pkgconf-pkg-config` |
+| Arch | `systemd-libs` |
+| Debian, Ubuntu | `libsystemd-dev` |
+| Fedora | `systemd-devel` |
 
-On Arch, `systemd-libs` ships the headers too, so both packages are usually installed already. Check with `pacman -Q systemd-libs pkgconf`.
+On Arch, `systemd-libs` ships the headers too, so it is usually installed already. `ls /usr/include/systemd/sd-bus.h` confirms the header is there.
 
 ### Get a Swift toolchain on Arch
 
-Swift.org publishes no Arch package. Two routes work:
+Swift.org publishes no Arch package. Neither of these two routes was tested during the port:
 
 1. Install `swiftly-bin` from the AUR. swiftly is the Swift project's toolchain manager. Then run `swiftly install latest`, which downloads a toolchain into your home directory, and `swiftly use latest` to select it. `swift --version` confirms it worked.
 2. Build in Docker instead and install nothing on the host. The `Dockerfile` in this repository is Ubuntu 22.04 with Swift 6.1 and the libsystemd headers.
@@ -121,7 +121,9 @@ docker run --rm -v "$PWD":/src battlens-build \
 
 `--scratch-path` keeps the container's build output apart from your host `.build`. The binary ends up at `.build-docker/release/battlens`. With rootful Docker the files are owned by root.
 
-The Docker route is also the better way to make release binaries. A binary built against Ubuntu 22.04's glibc 2.35 runs on newer distros, but a binary built on Arch's newer glibc refuses to start on older ones.
+The port itself was built a third way, with `mise install swift@6.4.3` and four compatibility libraries. The [port plan's implementation notes](docs/linux-amd64-port-plan.md#implementation-notes) list the steps.
+
+The Docker route is the better way to make release binaries. A binary built against Ubuntu 22.04's glibc 2.35 runs on newer distros, but a binary built on Arch's newer glibc refuses to start on older ones.
 
 ### Build and install on Linux
 
@@ -239,5 +241,7 @@ BATTLENS_POWER_SUPPLY_DIR=/tmp/fake-supplies BATTLENS_DATA_DIR=/tmp/battlens-tes
 ```bash
 scripts/smoke-test.sh "$(swift build --show-bin-path)/battlens"
 ```
+
+The journal may show `Failed to set thread priority for worker thread` once when the service starts. The line comes from Swift's Dispatch library, which asks to change a worker thread's priority and is refused inside a user service. It is harmless.
 
 If `install-agent` reports that it cannot reach the user manager, you are probably in a shell without a user session, such as `su` or some SSH setups. `echo "$XDG_RUNTIME_DIR"` should print `/run/user/` followed by your user ID. The error message includes the unit file path and the commands to finish by hand.

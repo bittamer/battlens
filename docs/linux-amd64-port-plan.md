@@ -1,5 +1,7 @@
 # BattLens Linux amd64 port implementation plan
 
+Status: implemented on 2026-12-03. The body below is the plan as written before the work. [Implementation notes](#implementation-notes) lists where the code differs and what is still unverified.
+
 ## Goal
 
 Make `battlens` build and run on Linux x86_64 from the same Swift package that builds the macOS binary. Every command should work on Linux: `snapshot`, `track`, `report`, `export`, `tui`, `test`, `tests`, `install-agent`, and `uninstall-agent`.
@@ -862,6 +864,92 @@ None of these block the port. Each is small and independent.
 14. README, CI workflow, Dockerfile.
 
 Commits 1 through 4 can be developed and verified on the Mac alone. Commits 5, 8, 10, 11, and 12 are mostly pure code with tests that run on either machine. Only 7 and 9 need the Linux laptop for every iteration.
+
+## Implementation notes
+
+The port followed the plan phase by phase. This section records what changed along the way.
+
+### Toolchain on the reference machine
+
+Docker was installed but unusable, because the user is not in the `docker` group and the daemon socket needs root. The `swiftly-bin` route was never tried. The port used mise:
+
+```bash
+mise install swift@6.4.3
+export PATH="$HOME/.local/share/mise/installs/swift/6.4.3/usr/bin:$PATH"
+```
+
+mise downloads Swift.org's RHEL UBI 9 build. On Arch that build misses four libraries, and mise refuses to finish the install until they resolve:
+
+- `libncurses.so.6`, `libform.so.6`, and `libpanel.so.6`. Arch only ships the wide-character variants. Symlinks to `/usr/lib/libncursesw.so.6`, `libformw.so.6`, and `libpanelw.so.6` work.
+- `libxml2.so.2`. Arch moved to `libxml2.so.16`. The old library comes from Arch's `libxml2-legacy` package, which can be downloaded from a mirror, checked with `gpgv --keyring /etc/pacman.d/gnupg/pubring.gpg`, and unpacked with `bsdtar` without root.
+
+The four files live in `~/.local/share/swift-compat-libs/`. Setting `LD_LIBRARY_PATH` to that directory gets `mise install` through its check, but the Swift 6.4 build system drops the variable when it runs the linker. Symlinking the four files into the toolchain's `usr/lib/swift/linux/` directory fixes that, because the toolchain binaries search there first.
+
+`libpython3.9` is also missing. Only `lldb` needs it, so debugging with `lldb` does not work in this setup.
+
+Swift 6.4 puts build products under `.build/out/Products/` and leaves `.build/debug` and `.build/release` as symlinks. `swift build --show-bin-path` prints the real directory on any version.
+
+The finished code also builds and passes its tests with Swift 6.1.3, the minimum the manifest names.
+
+### Phase 1
+
+- The report and the dashboard keep their own fallback sizes, 80 columns and 100 by 32. They share one `ioctl` call through `TerminalSize.queryWindowSize()`.
+- `LaunchAgentManager` became `BackgroundAgent` in this phase, not in phase 5.
+
+### Phase 2
+
+- Any supply `TYPE` that starts with `USB` counts as external power. Older kernels report `USB_C` and `USB_PD`.
+- Time remaining is rounded to the nearest minute, and is nil when the machine is idle on AC.
+- With several batteries, charging state comes from all of them even when the capacity numbers come from the first one only.
+- A missing power supply directory gives the "No system battery" error and not a file system error.
+
+### Phases 3 and 4
+
+- The system library target has no `pkgConfig:` argument. The module map's `link "systemd"` line is enough, so pkg-config is not a build requirement.
+- The clock check stays quiet between `PrepareForSleep(true)` and `PrepareForSleep(false)`. The boot-time timer fires the moment the kernel resumes, which is before logind announces the wake. Resetting the baseline on the wake signal alone, as the plan said, would have reported each suspend twice.
+- `sleptAt` is clamped to the last tick or logind wake, not to the last sample. A sample can land after resume and before the tick, and clamping to it would erase the gap.
+- The `Inhibit` call has a 5-second timeout, because it blocks the main queue.
+- Dispatch watches a duplicate of the bus socket, so the bus can be freed immediately on shutdown.
+- `BATTLENS_DEBUG=1` logs ticks, uevent bursts, logind signals, and lock changes to stderr.
+- `BATTLENS_LOGIND_BUS_ADDRESS` points the logind monitor at another D-Bus address. It exists for testing against a fake logind on a private bus.
+
+### Phase 5
+
+Testing against systemd 262 corrected the escaping rules for the program path in `ExecStart=`:
+
+- `%` is doubled, as planned.
+- `$` is left alone. systemd never expands variables in the program path, and a doubled `$$` stays literal and fails with status 203/EXEC.
+- systemd rejects a double quote, a backslash, or a single quote in a program path however they are escaped. `install-agent` refuses such a path with a message that says so.
+
+Other changes:
+
+- `uninstall-agent` also runs `systemctl --user reset-failed`, so a unit that had just failed does not stay listed in `systemctl --user --failed`.
+- The unit gets the data directory as an absolute path. A relative `BATTLENS_DATA_DIR` would otherwise resolve against the service's working directory.
+- A relative `--executable` is made absolute on both platforms.
+
+### Phase 6
+
+- The encoded image is a 12-byte header followed by PNG-style scanlines. There is no zlib and there are no PNG chunks.
+- Each call adds its output checksum to a shared sum. That gives the transform an observable result, so the optimizer cannot remove it.
+- In a release build the image phase processes about 1,850 images per second on the reference machine.
+
+### Phase 7
+
+- Tracker and workload progress lines go through `Console.info`, which writes with `FileHandle`. `print` is block-buffered when stdout is a pipe or journald, so `track --verbose` as a service showed nothing in `journalctl` until exit.
+- `scripts/smoke-test.sh` runs the main commands against a fake battery. CI uses it.
+- The release binary is about 70 MB, and about 56 MB after `strip`.
+
+### Tests
+
+The workload runner tests give a whole run 30 ms. Once the real Linux context capture read sysfs, a parallel test run could use up that budget, and the suite failed about one run in four. Those tests now inject a fixed context.
+
+### Still unverified
+
+- The macOS build and its tests. Nothing could be compiled for macOS on the reference machine. Moved macOS code is unchanged apart from `#if` guards, and every edit to shared code was kept to API that exists on both platforms.
+- A real suspend, a lid close, and `rtcwake`. The logind code was tested against a fake logind on a private bus, and the clock arithmetic has unit tests.
+- A real charger plug or unplug. The kernel sent no `power_supply` uevent during a 13-minute run on battery, so the path that accepts a kernel event has only been tested with parsed fixtures and with spoofed datagrams that it correctly dropped.
+- The CI workflow and the Dockerfile. Neither could be run on the reference machine.
+- The `Linger=no` wording, reboot survival of the service, and a week of real tracking.
 
 ## References
 

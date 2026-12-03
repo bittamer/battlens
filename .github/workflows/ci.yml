@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install libsystemd headers
-        run: apt-get update && apt-get install -y libsystemd-dev pkg-config
+        run: apt-get update && apt-get install -y libsystemd-dev
       - name: Show toolchain
         run: swift --version
       - name: Build
