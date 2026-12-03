@@ -114,7 +114,7 @@ final class WorkloadRunner {
 
         guard latestSample.isOnBattery || options.allowPluggedIn else {
             throw BattLensError.message(
-                "Workload tests run on battery by default. Unplug the Mac or pass --allow-plugged-in for development."
+                "Workload tests run on battery by default. Unplug the \(PlatformInfo.computerNoun) or pass --allow-plugged-in for development."
             )
         }
 

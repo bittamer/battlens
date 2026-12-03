@@ -29,7 +29,7 @@ enum BatteryReader {
             throw BattLensError.message(error)
         }
 
-        throw BattLensError.message("No internal battery was found on this Mac.")
+        throw BattLensError.message("No internal battery was found on this \(PlatformInfo.computerNoun).")
     }
 
     static func sample(from description: [String: Any], now: Date = Date()) throws -> BatterySample? {

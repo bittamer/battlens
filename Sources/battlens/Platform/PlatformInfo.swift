@@ -6,10 +6,25 @@ enum PlatformInfo {
     static let osName = "macOS"
     static let computerNoun = "Mac"
     static let agentNoun = "launch agent"
+    /// Agent name where space is tight: dashboard key hints and status lines.
+    static let shortAgentNoun = "launch agent"
+    static let shortAgentTitle = "Launch agent"
+    static let installAgentHelp = "Install a per-user launchd agent"
+    static let uninstallAgentHelp = "Remove the launchd agent"
+    /// Extra lines for the help text's Environment section.
+    static let extraEnvironmentHelp: [String] = []
     #else
     static let osName = "Linux"
     static let computerNoun = "laptop"
     static let agentNoun = "systemd user service"
+    static let shortAgentNoun = "service"
+    static let shortAgentTitle = "Service"
+    static let installAgentHelp = "Install a systemd user service"
+    static let uninstallAgentHelp = "Remove the systemd user service"
+    static let extraEnvironmentHelp = [
+        "BATTLENS_POWER_SUPPLY_DIR Read batteries from this directory instead of /sys/class/power_supply",
+        "BATTLENS_DEBUG            Log power, sleep, and uevent diagnostics to stderr",
+    ]
     #endif
 
     /// Absolute path of the running binary, used as the default for

@@ -50,7 +50,7 @@ struct ReportRenderer {
         var lines: [String] = []
 
         lines.append(style("BattLens", .accent, bold: true))
-        lines.append(style("Battery history, awake time, and charge-state tracking for macOS", .muted))
+        lines.append(style("Battery history, awake time, and charge-state tracking for \(PlatformInfo.osName)", .muted))
         lines.append("")
 
         if let sample = liveSample ?? reportData.latestSample {
@@ -239,7 +239,7 @@ struct ReportRenderer {
 
     private func renderDischargeSessions(sessions: [ChargeSession], limit: Int) -> [String] {
         guard !sessions.isEmpty else {
-            return [style("No unplugged sessions yet. Once you use the Mac on battery, BattLens will estimate awake runtime here.", .muted)]
+            return [style("No unplugged sessions yet. Once you use the \(PlatformInfo.computerNoun) on battery, BattLens will estimate awake runtime here.", .muted)]
         }
 
         var lines: [String] = []
@@ -291,7 +291,7 @@ struct ReportRenderer {
 
     private func renderChargingSessions(sessions: [ChargingSession], limit: Int) -> [String] {
         guard !sessions.isEmpty else {
-            return [style("No charging sessions yet. Plug in the Mac while BattLens is running to track charge-up pace here.", .muted)]
+            return [style("No charging sessions yet. Plug in the \(PlatformInfo.computerNoun) while BattLens is running to track charge-up pace here.", .muted)]
         }
 
         var lines: [String] = []

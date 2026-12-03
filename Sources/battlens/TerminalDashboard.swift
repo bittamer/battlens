@@ -112,7 +112,7 @@ final class TerminalDashboard {
         case .character("u"), .character("U"):
             try BackgroundAgent.uninstall()
             try reload()
-            statusMessage = "Launch agent removed"
+            statusMessage = "\(PlatformInfo.shortAgentTitle) removed"
         case .character("e"), .character("E"):
             if selectedView == .raw {
                 try exportRawCSV()
@@ -143,7 +143,7 @@ final class TerminalDashboard {
         let executablePath = resolvedExecutablePath()
         try BackgroundAgent.install(store: store, executablePath: executablePath, interval: interval)
         try reload()
-        statusMessage = "Launch agent installed"
+        statusMessage = "\(PlatformInfo.shortAgentTitle) installed"
     }
 
     private func exportRawCSV() throws {
@@ -415,7 +415,7 @@ private struct DashboardRenderer {
         content.append("Samples      \(frame.data.samples.count)")
         content.append("Awake spans  \(frame.data.awakeSpans.count)")
         content.append("")
-        content.append("i install launch agent   u uninstall launch agent   s snapshot")
+        content.append("i install \(PlatformInfo.shortAgentNoun)   u uninstall \(PlatformInfo.shortAgentNoun)   s snapshot")
 
         return panel(title: "Agent", width: width, content: content)
     }

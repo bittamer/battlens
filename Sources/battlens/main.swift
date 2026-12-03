@@ -321,7 +321,7 @@ func printHelp(to stream: FileHandle = .standardOutput) {
     let text = """
     battlens
 
-    A macOS CLI that logs battery level, charge states, and laptop awake time over time.
+    A \(PlatformInfo.osName) CLI that logs battery level, charge states, and laptop awake time over time.
 
     Commands:
       help                      Show this help text
@@ -334,8 +334,8 @@ func printHelp(to stream: FileHandle = .standardOutput) {
       export                    Export all raw stored data as CSV
       tui                       Open the interactive terminal dashboard
       dashboard                 Alias for tui
-      install-agent             Install a per-user launchd agent
-      uninstall-agent           Remove the launchd agent
+      install-agent             \(PlatformInfo.installAgentHelp)
+      uninstall-agent           \(PlatformInfo.uninstallAgentHelp)
 
     Key options:
       battlens test --profile office --duration 1h --stop-at 20
@@ -357,7 +357,7 @@ func printHelp(to stream: FileHandle = .standardOutput) {
 
     Environment:
       BATTLENS_DATA_DIR         Override the default data directory
-    """
+    """ + PlatformInfo.extraEnvironmentHelp.map { "\n  " + $0 }.joined()
 
     stream.write(Data((text + "\n").utf8))
 }
