@@ -943,9 +943,21 @@ Other changes:
 
 The workload runner tests give a whole run 30 ms. Once the real Linux context capture read sysfs, a parallel test run could use up that budget, and the suite failed about one run in four. Those tests now inject a fixed context.
 
+### macOS check
+
+After the merge, the port was built and tested on a MacBook (Mac17,9, arm64) running macOS 27.2.1 with Apple Swift 6.4.2:
+
+- A clean `swift build` gave no warnings, and `swift test` passed all 131 tests in 10 runs out of 10.
+- The pre-port commit `3f64b45` was built next to it for comparison. On a copy of the Mac's real data, `help`, the unknown-command error, `report`, `tests list`, `tests show`, `report --tests`, `test --list-profiles`, and every dashboard view gave byte-identical output from both builds, apart from the current-sample timestamp.
+- `export` and `tests export` gave the same rows, with the new columns appended at the end.
+- `snapshot` read the battery through IOKit, and `where` still gives `~/Library/Application Support/battlens`.
+- A 45-second `browser-media` workload test completed on the CoreGraphics image path. Its progress lines arrived while it ran when piped.
+- `track` ran with the IOKit observers, stopped cleanly on SIGINT, and wrote one awake span.
+- A release build links only system frameworks and runs.
+
 ### Still unverified
 
-- The macOS build and its tests. Nothing could be compiled for macOS on the reference machine. Moved macOS code is unchanged apart from `#if` guards, and every edit to shared code was kept to API that exists on both platforms.
+- `install-agent` and `uninstall-agent` on macOS. The launch agent label is fixed, so testing them on the Mac would have replaced its running agent.
 - A real suspend, a lid close, and `rtcwake`. The logind code was tested against a fake logind on a private bus, and the clock arithmetic has unit tests.
 - A real charger plug or unplug. The kernel sent no `power_supply` uevent during a 13-minute run on battery, so the path that accepts a kernel event has only been tested with parsed fixtures and with spoofed datagrams that it correctly dropped.
 - The CI workflow and the Dockerfile. Neither could be run on the reference machine.
