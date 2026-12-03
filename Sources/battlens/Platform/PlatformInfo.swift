@@ -12,6 +12,21 @@ enum PlatformInfo {
     static let agentNoun = "systemd user service"
     #endif
 
+    /// Absolute path of the running binary, used as the default for
+    /// `install-agent`.
+    ///
+    /// On Linux this reads the `/proc/self/exe` link, which always names the
+    /// real file regardless of how the binary was started. Returns nil on
+    /// macOS, and on Linux if `/proc` is unavailable, so callers keep their
+    /// `CommandLine.arguments[0]` fallback.
+    static func runningExecutablePath() -> String? {
+        #if os(Linux)
+        return try? FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe")
+        #else
+        return nil
+        #endif
+    }
+
     /// Resolves the Linux data directory following the XDG Base Directory spec.
     ///
     /// 1. `BATTLENS_DATA_DIR`, if set and not empty.

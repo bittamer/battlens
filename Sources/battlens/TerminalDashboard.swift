@@ -155,6 +155,10 @@ final class TerminalDashboard {
     }
 
     private func resolvedExecutablePath() -> String {
+        if let runningPath = PlatformInfo.runningExecutablePath() {
+            return runningPath
+        }
+
         let rawPath = CommandLine.arguments.first ?? "battlens"
         if rawPath.hasPrefix("/") {
             return rawPath

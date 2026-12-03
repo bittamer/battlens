@@ -286,13 +286,27 @@ do {
             throw BattLensError.message("Option --interval must be greater than 0.")
         }
 
-        let executablePath = parsed.string("executable") ?? URL(fileURLWithPath: CommandLine.arguments[0]).path
+        let executablePath = parsed.string("executable")
+            ?? PlatformInfo.runningExecutablePath()
+            ?? URL(fileURLWithPath: CommandLine.arguments[0]).path
         try BackgroundAgent.install(store: store, executablePath: executablePath, interval: interval)
-        print("Installed launch agent at \(try BackgroundAgent.displayPath())")
+        print("Installed \(PlatformInfo.agentNoun) at \(try BackgroundAgent.displayPath())")
+        #if os(Linux)
+        if executablePath.contains("/.build/") {
+            print("""
+                Note: \(executablePath) is inside a SwiftPM build directory.
+                `swift package clean` or a rebuild will remove or replace it and break the service.
+                Install the binary somewhere stable first, then install the service from there:
+                  install -Dm755 .build/release/battlens ~/.local/bin/battlens
+                  ~/.local/bin/battlens install-agent
+                """)
+        }
+        print(BackgroundAgent.lingerNote())
+        #endif
 
     case "uninstall-agent":
         try BackgroundAgent.uninstall()
-        print("Removed BattLens launch agent.")
+        print("Removed BattLens \(PlatformInfo.agentNoun).")
 
     default:
         throw BattLensError.message("Unknown command: \(parsed.command ?? "")")
