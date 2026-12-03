@@ -143,9 +143,13 @@ do {
         if let existingState = try store.loadState(),
            existingState.isFresh(at: Date()),
            processIsRunning(existingState.trackerPID) {
-            throw BattLensError.message(
-                "BattLens is already tracking with PID \(existingState.trackerPID). Stop the existing tracker before starting another one."
+            // A distinct status, without the help text, so the systemd unit's
+            // RestartPreventExitStatus= stops relaunching while another
+            // tracker runs.
+            Console.error(
+                "battlens: BattLens is already tracking with PID \(existingState.trackerPID). Stop the existing tracker before starting another one."
             )
+            exit(SystemdUserUnit.alreadyTrackingExitStatus)
         }
 
         let verbose = parsed.hasFlag("verbose")
