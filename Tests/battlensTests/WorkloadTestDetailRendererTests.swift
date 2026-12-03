@@ -38,6 +38,55 @@ func workloadTestDetailRendererShowsRunContextAndEvents() {
     #expect(report.contains("phaseCompleted"))
 }
 
+@Test
+func workloadTestDetailRendererKeepsTheMacOSContextLine() {
+    let run = detailRun()
+    let context = WorkloadSystemContext(
+        id: UUID(),
+        runID: run.id,
+        capturedAt: run.startedAt,
+        capturePoint: .start,
+        osVersion: "14.0.0",
+        modelIdentifier: "MacBookProTest",
+        processorCount: 10,
+        activeProcessorCount: 8,
+        thermalState: "nominal",
+        lowPowerModeEnabled: false,
+        powerSource: "Battery Power",
+        batteryLevel: 80
+    )
+
+    let report = WorkloadTestDetailRenderer(events: [], contexts: [context]).render(run: run)
+
+    #expect(report.contains("  start: macOS 14.0.0, MacBookProTest, CPU 8/10, thermal nominal, low power off, power Battery Power, battery 80.0%"))
+}
+
+@Test
+func workloadTestDetailRendererShowsLinuxContextFields() {
+    let run = detailRun()
+    let context = WorkloadSystemContext(
+        id: UUID(),
+        runID: run.id,
+        capturedAt: run.startedAt,
+        capturePoint: .start,
+        osVersion: "7.2.15-4-omarchy",
+        modelIdentifier: "Dell Inc. XPS 15 9520",
+        processorCount: 20,
+        activeProcessorCount: 20,
+        thermalState: "n/a",
+        lowPowerModeEnabled: false,
+        powerSource: "Battery Power",
+        batteryLevel: 80,
+        osName: "Omarchy",
+        powerProfile: "balanced",
+        cpuTemperatureCelsius: 52.46
+    )
+
+    let report = WorkloadTestDetailRenderer(events: [], contexts: [context]).render(run: run)
+
+    #expect(report.contains("  start: Omarchy 7.2.15-4-omarchy, Dell Inc. XPS 15 9520, CPU 20/20, thermal n/a, low power off, profile balanced, CPU temp 52.5°C, power Battery Power, battery 80.0%"))
+}
+
 private func detailRun() -> WorkloadRun {
     let startedAt = Date(timeIntervalSince1970: 1_000)
     let endedAt = startedAt.addingTimeInterval(3_600)

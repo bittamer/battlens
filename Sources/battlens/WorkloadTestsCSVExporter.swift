@@ -27,7 +27,10 @@ enum WorkloadTestsCSVExporter {
         "active_processor_count",
         "thermal_state",
         "low_power_mode_enabled",
-        "power_source"
+        "power_source",
+        "os_name",
+        "power_profile",
+        "cpu_temperature_celsius"
     ]
 
     static func render(store: BattLensStore) throws -> String {
@@ -85,6 +88,9 @@ enum WorkloadTestsCSVExporter {
             "",
             "",
             "",
+            "",
+            "",
+            "",
             ""
         ]
     }
@@ -109,6 +115,9 @@ enum WorkloadTestsCSVExporter {
             event.kind.rawValue,
             event.message,
             event.batteryLevel.map(text) ?? "",
+            "",
+            "",
+            "",
             "",
             "",
             "",
@@ -147,7 +156,10 @@ enum WorkloadTestsCSVExporter {
             String(context.activeProcessorCount),
             context.thermalState,
             context.lowPowerModeEnabled.map(String.init) ?? "",
-            context.powerSource ?? ""
+            context.powerSource ?? "",
+            context.osName ?? "",
+            context.powerProfile ?? "",
+            context.cpuTemperatureCelsius.map(text) ?? ""
         ]
     }
 

@@ -53,7 +53,15 @@ struct WorkloadTestDetailRenderer {
             let model = context.modelIdentifier ?? "unknown"
             let power = context.powerSource ?? "unknown"
             let battery = context.batteryLevel.map { String(format: "%.1f%%", $0) } ?? "n/a"
-            return "  \(context.capturePoint.rawValue): macOS \(context.osVersion), \(model), CPU \(context.activeProcessorCount)/\(context.processorCount), thermal \(context.thermalState), low power \(lowPower), power \(power), battery \(battery)"
+            let osName = context.osName ?? "macOS"
+            var line = "  \(context.capturePoint.rawValue): \(osName) \(context.osVersion), \(model), CPU \(context.activeProcessorCount)/\(context.processorCount), thermal \(context.thermalState), low power \(lowPower)"
+            if let powerProfile = context.powerProfile {
+                line += ", profile \(powerProfile)"
+            }
+            if let temperature = context.cpuTemperatureCelsius {
+                line += ", CPU temp \(String(format: "%.1f", temperature))°C"
+            }
+            return line + ", power \(power), battery \(battery)"
         }
     }
 
