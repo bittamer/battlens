@@ -418,3 +418,12 @@ func legacyBatterySampleJSONStillDecodes() throws {
     #expect(decoded.isCharging)
     #expect(decoded.capacityUnit == nil)
 }
+
+#if os(Linux)
+@Test
+func powerSupplyRootHonoursOverride() {
+    #expect(BatteryReader.powerSupplyRoot(environment: [:]).path == "/sys/class/power_supply")
+    #expect(BatteryReader.powerSupplyRoot(environment: ["BATTLENS_POWER_SUPPLY_DIR": ""]).path == "/sys/class/power_supply")
+    #expect(BatteryReader.powerSupplyRoot(environment: ["BATTLENS_POWER_SUPPLY_DIR": "/tmp/fake"]).path == "/tmp/fake")
+}
+#endif
