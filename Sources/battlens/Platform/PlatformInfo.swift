@@ -42,6 +42,31 @@ enum PlatformInfo {
         #endif
     }
 
+    /// Makes `path` absolute against `directory`, which defaults to the
+    /// current directory. Absolute paths come back unchanged. launchd and
+    /// systemd both need an absolute executable path.
+    static func absolutePath(_ path: String, relativeTo directory: String = FileManager.default.currentDirectoryPath) -> String {
+        if path.hasPrefix("/") {
+            return path
+        }
+
+        return URL(fileURLWithPath: directory, isDirectory: true)
+            .appendingPathComponent(path)
+            .standardized
+            .path
+    }
+
+    /// Quotes `value` for a POSIX shell when it holds anything beyond
+    /// letters, digits, and `/._+-`, so printed commands can be pasted.
+    static func shellQuoted(_ value: String) -> String {
+        let safe = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/._+-")
+        if !value.isEmpty, value.allSatisfy({ safe.contains($0) }) {
+            return value
+        }
+
+        return "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
     /// Resolves the Linux data directory following the XDG Base Directory spec.
     ///
     /// 1. `BATTLENS_DATA_DIR`, if set and not empty.

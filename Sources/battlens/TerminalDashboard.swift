@@ -159,15 +159,7 @@ final class TerminalDashboard {
             return runningPath
         }
 
-        let rawPath = CommandLine.arguments.first ?? "battlens"
-        if rawPath.hasPrefix("/") {
-            return rawPath
-        }
-
-        return URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent(rawPath)
-            .standardized
-            .path
+        return PlatformInfo.absolutePath(CommandLine.arguments.first ?? "battlens")
     }
 
     private var sessionItems: [DashboardSessionItem] {

@@ -288,9 +288,11 @@ do {
             throw BattLensError.message("Option --interval must be greater than 0.")
         }
 
-        let executablePath = parsed.string("executable")
-            ?? PlatformInfo.runningExecutablePath()
-            ?? URL(fileURLWithPath: CommandLine.arguments[0]).path
+        let executablePath = PlatformInfo.absolutePath(
+            parsed.string("executable")
+                ?? PlatformInfo.runningExecutablePath()
+                ?? CommandLine.arguments[0]
+        )
         try BackgroundAgent.install(store: store, executablePath: executablePath, interval: interval)
         print("Installed \(PlatformInfo.agentNoun) at \(try BackgroundAgent.displayPath())")
         #if os(Linux)
@@ -299,7 +301,7 @@ do {
                 Note: \(executablePath) is inside a SwiftPM build directory.
                 `swift package clean` or a rebuild will remove or replace it and break the service.
                 Install the binary somewhere stable first, then install the service from there:
-                  install -Dm755 .build/release/battlens ~/.local/bin/battlens
+                  install -Dm755 \(PlatformInfo.shellQuoted(executablePath)) ~/.local/bin/battlens
                   ~/.local/bin/battlens install-agent
                 """)
         }
