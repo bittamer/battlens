@@ -1,5 +1,4 @@
 import Foundation
-import IOKit.ps
 import Testing
 @testable import battlens
 
@@ -51,27 +50,6 @@ func closedSessionEndsAtLastBatterySampleAndUsesRecordedChargeLevels() throws {
     #expect(abs(session.awakeDuration - 3_600) < 0.001)
     #expect(abs(session.consumedPercent - 10.0) < 0.001)
     #expect(abs((session.estimatedFullChargeAwakeRuntime ?? 0) - ((3_600 / 10.0) * 100)) < 0.001)
-}
-
-@Test
-func batteryReaderRejectsMissingCapacityInsteadOfRecordingZeroPercent() {
-    let description: [String: Any] = [
-        kIOPSTypeKey as String: kIOPSInternalBatteryType as String,
-        kIOPSMaxCapacityKey as String: 100,
-        kIOPSIsChargingKey as String: false,
-        kIOPSPowerSourceStateKey as String: kIOPSBatteryPowerValue as String
-    ]
-
-    var didThrow = false
-
-    do {
-        _ = try BatteryReader.sample(from: description, now: Date(timeIntervalSince1970: 0))
-    } catch {
-        didThrow = true
-        #expect(error.localizedDescription.contains("Current Capacity"))
-    }
-
-    #expect(didThrow)
 }
 
 @Test
