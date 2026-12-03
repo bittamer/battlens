@@ -39,10 +39,21 @@ final class TrackerService: @unchecked Sendable {
         try sample(at: now)
         try persistState(at: now)
 
+        #if os(Linux)
+        powerObserver = SystemPowerObserver(
+            onSleep: { [weak self] in self?.handleSleep() },
+            onWake: { [weak self] in self?.handleWake() },
+            onMissedSuspend: { [weak self] sleptAt, wokeAt in
+                self?.handleMissedSuspend(sleptAt: sleptAt, wokeAt: wokeAt)
+            },
+            onTick: { [weak self] in self?.handlePowerSourceChange() }
+        )
+        #else
         powerObserver = SystemPowerObserver(
             onSleep: { [weak self] in self?.handleSleep() },
             onWake: { [weak self] in self?.handleWake() }
         )
+        #endif
         try powerObserver?.start()
 
         powerSourceObserver = PowerSourceObserver(
@@ -85,6 +96,35 @@ final class TrackerService: @unchecked Sendable {
             try persistState(at: now)
             if verbose {
                 print("[\(Formatters.timestamp.string(from: now))] system woke")
+            }
+        } catch {
+            Console.error("battlens: \(error.localizedDescription)")
+        }
+    }
+
+    /// Handles a suspend found after the fact, with no sample from before it.
+    /// The last periodic sample stands in for the pre-sleep level.
+    private func handleMissedSuspend(sleptAt: Date, wokeAt: Date) {
+        guard !isStopping else {
+            return
+        }
+
+        do {
+            var resumeAt = wokeAt
+            if let start = awakeStartedAt {
+                // Never end a span before it starts, even if the wall clock moved.
+                let end = max(start, min(sleptAt, wokeAt))
+                try closeAwakeSpan(at: end)
+                resumeAt = max(wokeAt, end)
+            }
+            awakeStartedAt = resumeAt
+
+            let now = Date()
+            try sample(at: now)
+            try persistState(at: now)
+            if verbose {
+                let sleptFor = Int(wokeAt.timeIntervalSince(sleptAt).rounded())
+                print("[\(Formatters.timestamp.string(from: now))] system woke (missed suspend, slept about \(sleptFor) s)")
             }
         } catch {
             Console.error("battlens: \(error.localizedDescription)")
