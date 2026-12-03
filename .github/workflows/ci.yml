@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show toolchain
+        run: swift --version
+      - name: Build
+        run: swift build
+      - name: Test
+        run: swift test
+
+  linux:
+    runs-on: ubuntu-latest
+    container: swift:6.1-jammy
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install libsystemd headers
+        run: apt-get update && apt-get install -y libsystemd-dev pkg-config
+      - name: Show toolchain
+        run: swift --version
+      - name: Build
+        run: swift build
+      - name: Test
+        run: swift test
+      # Hosted runners have no battery. The script builds a fake
+      # power_supply tree and runs the main commands against it.
+      - name: Smoke test
+        run: scripts/smoke-test.sh "$(swift build --show-bin-path)/battlens"
