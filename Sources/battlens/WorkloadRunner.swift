@@ -90,7 +90,7 @@ final class WorkloadRunner {
         systemContextReader: @escaping SystemContextReader = { runID, capturePoint, date, sample in
             WorkloadSystemContext.capture(runID: runID, capturePoint: capturePoint, now: date, sample: sample)
         },
-        outputWriter: @escaping OutputWriter = { print($0) },
+        outputWriter: @escaping OutputWriter = { Console.info($0) },
         installSignalHandlers: Bool = true
     ) {
         self.store = store

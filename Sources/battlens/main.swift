@@ -127,7 +127,9 @@ do {
         )
         let runner = WorkloadRunner(store: store, options: options)
         let result = try runner.run()
-        print(WorkloadTestSummaryRenderer.render(result: result, dataDirectory: store.rootURL))
+        // The runner writes progress with Console.info. Use it here too so
+        // the summary cannot overtake those lines when stdout is a pipe.
+        Console.info(WorkloadTestSummaryRenderer.render(result: result, dataDirectory: store.rootURL))
 
     case "track":
         let interval = try parsed.int("interval", default: 300)

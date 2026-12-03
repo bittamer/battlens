@@ -66,7 +66,7 @@ final class TrackerService: @unchecked Sendable {
         installSignalHandlers()
 
         if verbose {
-            print("Tracking to \(store.rootURL.path)")
+            Console.info("Tracking to \(store.rootURL.path)")
         }
 
         RunLoop.current.run()
@@ -80,7 +80,7 @@ final class TrackerService: @unchecked Sendable {
             try closeAwakeSpan(at: now)
             try persistState(at: now)
             if verbose {
-                print("[\(Formatters.timestamp.string(from: now))] system sleeping")
+                Console.info("[\(Formatters.timestamp.string(from: now))] system sleeping")
             }
         } catch {
             Console.error("battlens: \(error.localizedDescription)")
@@ -95,7 +95,7 @@ final class TrackerService: @unchecked Sendable {
             try sample(at: now)
             try persistState(at: now)
             if verbose {
-                print("[\(Formatters.timestamp.string(from: now))] system woke")
+                Console.info("[\(Formatters.timestamp.string(from: now))] system woke")
             }
         } catch {
             Console.error("battlens: \(error.localizedDescription)")
@@ -124,7 +124,7 @@ final class TrackerService: @unchecked Sendable {
             try persistState(at: now)
             if verbose {
                 let sleptFor = Int(wokeAt.timeIntervalSince(sleptAt).rounded())
-                print("[\(Formatters.timestamp.string(from: now))] system woke (missed suspend, slept about \(sleptFor) s)")
+                Console.info("[\(Formatters.timestamp.string(from: now))] system woke (missed suspend, slept about \(sleptFor) s)")
             }
         } catch {
             Console.error("battlens: \(error.localizedDescription)")
@@ -152,7 +152,7 @@ final class TrackerService: @unchecked Sendable {
 
             if verbose {
                 let chargingState = snapshot.isCharging ? "charging" : "not charging"
-                print("[\(Formatters.timestamp.string(from: now))] power source changed to \(snapshot.powerSource) (\(chargingState))")
+                Console.info("[\(Formatters.timestamp.string(from: now))] power source changed to \(snapshot.powerSource) (\(chargingState))")
             }
         } catch {
             Console.error("battlens: \(error.localizedDescription)")
@@ -213,7 +213,7 @@ final class TrackerService: @unchecked Sendable {
         }
 
         if verbose {
-            print("[\(Formatters.timestamp.string(from: now))] stopping (\(reason))")
+            Console.info("[\(Formatters.timestamp.string(from: now))] stopping (\(reason))")
         }
 
         sampleTimer?.invalidate()
